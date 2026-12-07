@@ -553,3 +553,17 @@ button,.btn,a,input,select,textarea{-webkit-tap-highlight-color:transparent}
 .expbar .sp{flex:1}
 .expbar .hint{font-size:11.5px}
 @media (max-width:760px){.expbar .seg2{width:100%;justify-content:space-between}.expbar .seg2 button{flex:1;padding:8px 4px}.expbar .btn{flex:1 1 40%}}
+.sheet.prox{width:auto;min-width:760px}
+.sh-g.prox th,.sh-g.prox td{min-width:92px;height:30px;padding:3px 4px}
+.sh-g.prox th{font-weight:500;line-height:1.2}.sh-g.prox th b{font-weight:800}
+.sh-g.prox th small{font-size:9px;opacity:.85}
+.sh-g.prox th.edge{background:#514F66}.sh-g.prox td.edge{background:#fff}
+.sh-g.prox td.we{background:#fffbe6}.sh-g.prox th.we{background:#2E2D39}
+.sh-g.prox .nm{min-width:170px}
+.sh-g.prox .c{font-size:11px;padding:2px 6px}
+.c.fo{background:#79D988;color:#123d1b}
+.sh-wk.one{grid-template-columns:repeat(3,1fr)}
+.sh-wk.one .sh-a{border:1px solid #e3e5ec;border-radius:8px;padding:8px 10px;margin:0}
+.sheet.dark .sh-g.prox td.edge{background:#1E1D26}.sheet.dark .sh-g.prox td.we{background:#2a2716}.sheet.dark .sh-g.prox th.edge{background:#3A3948}
+.sheet.dark .sh-wk.one .sh-a{border-color:#3A3948;background:#25242F}
+.sh-g.prox{width:100%}
