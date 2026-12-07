@@ -604,7 +604,7 @@ function rEscala(){
   return pageHead('Escala de plantão','Escala','Mesmo formato da planilha: número na célula = horas de sobreaviso no dia. Clique numa célula para lançar, trocar ou marcar acionamento.')+metaBanner(ym)+`
   <div class="bar"><div class="mnav"><button class="btn" data-act="ym" data-v="-1">‹</button><b>${ymLabel(ym)}</b><button class="btn" data-act="ym" data-v="1">›</button></div>
   <select data-ui="areaId"><option value="">Todas as áreas</option>${areasSorted().map(x=>`<option value="${x.id}" ${x.id===ui.areaId?'selected':''}>${esc(x.nome)}</option>`).join('')}</select><span class="sp"></span>
-  <button class="btn needs-edit" data-act="newSN">+ Sobreaviso em vários dias</button>${shareBtn()}<button class="btn" data-act="copyTsv">Copiar para Excel</button><button class="btn dan needs-edit" data-act="limpar" title="Remove sobreavisos, J3 e folgas de plantão do mês (mantém férias, BH, FA e atestados)">✕ Limpar escala</button><button class="btn pri needs-edit" data-act="gen">⚙ Gerar escala ${ui.areaId?'da área':'de todas as áreas'}</button></div>
+  <button class="btn needs-edit" data-act="newSN">+ Sobreaviso em vários dias</button>${shareBtn()}<label class="btn needs-edit" title="Atualiza a escala do mês aberto com a planilha no modelo da equipe (aba “Mês Ano”)">⇪ Atualizar com Excel<input type="file" accept=".xlsx,.xlsm,.xls" data-chg="escImport" style="display:none"></label><button class="btn" data-act="copyTsv">Copiar para Excel</button><button class="btn dan needs-edit" data-act="limpar" title="Remove sobreavisos, J3 e folgas de plantão do mês (mantém férias, BH, FA e atestados)">✕ Limpar escala</button><button class="btn pri needs-edit" data-act="gen">⚙ Gerar escala ${ui.areaId?'da área':'de todas as áreas'}</button></div>
   ${alerts.length?`<div class="card"><h3>Alertas (${alerts.filter(a=>a.lvl==='err').length} críticos · ${alerts.filter(a=>a.lvl==='warn').length} atenção · ${alerts.filter(a=>a.lvl==='info').length} info)</h3>${alertHtml(shown)}${alerts.length>6?`<button class="btn sm" data-act="allAl">${ui.allAl?'Mostrar menos':`Ver todos os ${alerts.length}`}</button>`:''}</div>`:'<div class="alert ok">✅ Escala dentro das regras.</div>'}
   ${orientacoesHtml()}<div class="legend"><span><i class="tag t-SA">24</i>Horas de sobreaviso (⚡ acionado)</span><span><i class="tag t-J3">J3</i>Plantão 08h–17h</span><span><i class="tag t-F">FO</i>Folga</span><span><i class="tag t-FE">FE</i>Férias</span><span><i class="tag t-BH">BH</i>Banco de horas</span><span><i class="tag t-FA">FA</i>Folga abonada</span><span><i class="tag t-AT">AT</i>Atestado</span><span><i class="tag t-X">M</i>Outros</span></div>
   <div class="gridwrap" data-keep="grid"><table class="g"><thead><tr><th class="nm" rowspan="2">Colaborador</th>${head1}<th rowspan="2">J3<br>dias</th><th rowspan="2">Horas<br>SA</th><th rowspan="2">Plan-<br>tões</th></tr><tr>${head2}</tr></thead><tbody>${body}<tr class="foot"><td class="nm"><b>Total de horas</b></td><td colspan="${days.length+1}"></td><td class="tot">${tot.toLocaleString('pt-BR')}h</td><td></td></tr></tbody></table></div>
@@ -1312,6 +1312,67 @@ Object.assign(ACT,{
   regTog:el=>{if(!isAdmin()){el.checked=!el.checked;return deny();}const r=regras().find(x=>x.id===el.dataset.id);if(r){r.ativa=el.checked;state.config.regrasEscala=regras().slice();touch();render();}}
 });
 const orientacoesHtml=()=>{const t=regrasAtivas();if(!t.length)return '';return `<details class="card orient"><summary><b>Regras da equipe</b> <span class="muted small">${t.length} ativa(s) · clique para ver</span></summary><ul class="rules small">${t.map(r=>`<li><span class="badge ${r.tipo==='texto'?'':'b-sa'}">${REG_TIPOS[r.tipo]}</span> ${esc(regraDesc(r))}${r.obs?` <span class="muted">— ${esc(r.obs)}</span>`:''}</li>`).join('')}</ul>${isAdmin()?'<a data-act="tab" data-v="config" class="small">Editar em Configurações</a>':''}</details>`;};
+
+
+/* =====================================================================
+   ATUALIZAR A ESCALA DO MÊS COM A PLANILHA (modelo "Escala Planta Interna")
+   abas "Mês Ano"; linha 3 = dias; coluna B nome / C horário / D matrícula / E telefone
+   ===================================================================== */
+const XLSX_URL='https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';
+const mesNum=s=>{const i=MESES.findIndex(m=>nrm(m)===nrm(s));return i<0?0:i+1;};
+function abasMensais(wb){return wb.SheetNames.map(n=>{const p=n.trim().split(/\s+/);if(p.length!==2||n.includes('('))return null;const m=mesNum(p[0]),y=+p[1];return m&&y>2000?{nome:n,ym:`${y}-${pad(m)}`}:null;}).filter(Boolean);}
+function normCel(v){if(v==null)return null;if(typeof v==='number')return v>0&&v<=24?v:null;const s=nrm(v);if(!s||s==='0')return null;
+  if(/^\d+([.,]\d+)?$/.test(s)){const n=+s.replace(',','.');return n>0&&n<=24?n:null;}
+  if(s==='FERIAS')return 'FE!';if(s==='F'||s==='F DSR')return 'F?';if(s==='F A')return 'FA';if(s==='ATESTADO')return 'AT';
+  return ['J3','FO','FA','AT','BH','TR','X'].includes(s)?s:{ign:String(v).trim()};}
+function lerAba(ws,ym){const rg=XLSX.utils.decode_range(ws['!ref']||'A1');rg.s.r=0;rg.s.c=0;ws['!ref']=XLSX.utils.encode_range(rg);const A=XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:null,blankrows:true});
+  (ws['!merges']||[]).forEach(mg=>{const v=(A[mg.s.r]||[])[mg.s.c];for(let r=mg.s.r;r<=mg.e.r;r++)for(let c=mg.s.c;c<=mg.e.c;c++){A[r]=A[r]||[];if(A[r][c]==null)A[r][c]=v;}});
+  const nd=daysInMonth(ym),dc={};(A[2]||[]).forEach((v,c)=>{const n=typeof v==='number'?v:+v;if(c>=5&&Number.isInteger(n)&&n>=1&&n<=nd&&!dc[n])dc[n]=c;});
+  if(Object.keys(dc).length<20)throw new Error('não encontrei a linha dos dias (linha 3) no formato do modelo');
+  const rows=[];let sec='';
+  for(let r=3;r<A.length;r++){const L=A[r]||[];const b=L[1],cH=L[2],d=L[3];
+    if(b&&!d&&!cH){if(/[A-Za-z]/.test(String(b)))sec=String(b).trim();continue;}
+    const mat=String(d||'').trim().toUpperCase();if(!b||!/^VT\d+/.test(mat))continue;
+    const cel={},ign=[];for(let k=1;k<=nd;k++){const v=normCel(L[dc[k]]);if(v&&v.ign)ign.push(`${k}: ${v.ign}`);else if(v)cel[pad(k)]=v;}
+    // "F" em sequência longa (ou "FÉRIAS") = férias; "F" curto = folga
+    const fs=Object.keys(cel).filter(k=>cel[k]==='F?'||cel[k]==='FE!').sort(),runs=[];let cur=[];
+    fs.forEach(k=>{if(cur.length){let g=add(`${ym}-${cur[cur.length-1]}`,1),ok=true;const alvo=`${ym}-${k}`;while(g<alvo){if(isWork(g)||cel[g.slice(8)]){ok=false;break;}g=add(g,1);}if(ok&&g===alvo){cur.push(k);return;}runs.push(cur);}cur=[k];});if(cur.length)runs.push(cur);
+    const fer=[];runs.forEach(run=>{const n=ddiff(`${ym}-${run[0]}`,`${ym}-${run[run.length-1]}`)+1;if(n>=5||run.some(k=>cel[k]==='FE!')){fer.push([run[0],run[run.length-1]]);run.forEach(k=>{cel[k]='FE';});}else run.forEach(k=>{cel[k]='FO';});});
+    rows.push({nome:String(b).replace(/\s+/g,' ').trim(),mat,sec,cel,fer,ign});}
+  return rows;}
+function planoImport(ym,rows){const P={ym,itens:[],nao:[],semPerm:[],fora:[],avisos:[]};const vistos=new Set();
+  rows.forEach(r=>{const c=state.colaboradores.find(x=>(x.matricula||'').toUpperCase()===r.mat)||state.colaboradores.find(x=>nrm(x.nome)===nrm(r.nome));
+    if(!c){P.nao.push(r);return;}if(vistos.has(c.id))return;vistos.add(c.id);if(!canEditColab(c.id)){P.semPerm.push(c);return;}
+    const mud=[];let saA=0,saN=0;monthDays(ym).forEach(d=>{const dd=d.slice(8);const old=getV(c.id,d);let nv=r.cel[dd];if(nv==='FE')nv=undefined;
+      if(isNum(old))saA+=old;if(isNum(nv))saN+=nv;if((old??null)!==(nv??null))mud.push({d,old,nv});
+      if(r.cel[dd]==='FE'&&!onVac(c.id,d))P.avisos.push(`${short(c.nome)}: a planilha marca férias em ${fmtS(d)}, mas não há férias lançadas na ferramenta`);
+      if(nv&&nv!=='FO'&&onVac(c.id,d))P.avisos.push(`${short(c.nome)}: escalado (${nv}) em ${fmtS(d)}, mas está de férias na ferramenta`);});
+    P.itens.push({c,r,mud,saA,saN});});
+  // quem está na escala da ferramenta e não veio na planilha
+  state.colaboradores.forEach(c=>{if(!vistos.has(c.id)&&state.escala[ym]&&state.escala[ym][c.id]&&Object.keys(state.escala[ym][c.id]).length)P.fora.push(c);});
+  P.avisos=[...new Set(P.avisos)];return P;}
+function abrirPlano(P){const muda=P.itens.filter(i=>i.mud.length),tA=sum(P.itens.map(i=>i.saA)),tN=sum(P.itens.map(i=>i.saN)),meta=metaOf(P.ym);
+  const val=v=>v==null?'<span class="muted">vazio</span>':`<span class="tag t-${isNum(v)?'SA':v}">${v}</span>`;
+  openModal({wide:true,render:()=>`${mHead(`Atualizar escala de ${ymLabel(P.ym)} com a planilha`)}<div class="mb">
+    <div class="imp-k"><div><b>${P.itens.length}</b><span>colaboradores reconhecidos</span></div><div><b>${muda.length}</b><span>com alteração (${sum(muda.map(i=>i.mud.length))} dias)</span></div><div><b>${fmtN(tA)} → ${fmtN(tN)} h</b><span>sobreaviso${meta?` · meta ${fmtN(meta)} h`:''}</span></div><div class="${P.nao.length?'er':''}"><b>${P.nao.length}</b><span>não encontrados no cadastro</span></div></div>
+    ${P.nao.length?`<div class="alert warn"><b>Não encontrados</b> (matrícula ou nome não batem com o cadastro — ficam de fora): ${P.nao.map(r=>`${esc(r.nome)} (${esc(r.mat)})`).join(', ')}</div>`:''}
+    ${P.semPerm.length?`<div class="alert warn"><b>Sem permissão</b> (outra supervisão — ficam como estão): ${P.semPerm.map(c=>esc(short(c.nome))).join(', ')}</div>`:''}
+    ${P.fora.length?`<div class="alert info">Têm lançamentos na ferramenta mas não estão na planilha (ficam como estão): ${P.fora.map(c=>esc(short(c.nome))).join(', ')}</div>`:''}
+    ${P.avisos.length?`<div class="alert warn"><b>Férias a conferir</b> — a planilha não cria nem apaga férias; elas continuam na aba Férias:<ul class="small">${P.avisos.slice(0,12).map(a=>`<li>${esc(a)}</li>`).join('')}${P.avisos.length>12?`<li>+${P.avisos.length-12}</li>`:''}</ul></div>`:''}
+    ${P.itens.some(i=>i.r.ign.length)?`<div class="alert info">Valores não reconhecidos (ignorados): ${P.itens.filter(i=>i.r.ign.length).map(i=>`${esc(short(i.c.nome))} → ${esc(i.r.ign.join(', '))}`).join(' · ')}</div>`:''}
+    <div class="tw" style="max-height:46vh"><table class="t"><thead><tr><th>Colaborador</th><th>Área na ferramenta</th><th style="text-align:right">Sobreaviso</th><th>Alterações</th></tr></thead><tbody>${muda.length?muda.map(i=>`<tr><td><b>${esc(short(i.c.nome))}</b><div class="muted small">${esc(i.r.mat)}</div></td><td class="small">${esc(areaShort(area(i.c.areaId)?.nome||FUNC[i.c.funcao]||''))}</td><td style="text-align:right;white-space:nowrap">${fmtN(i.saA)} → <b>${fmtN(i.saN)} h</b></td><td class="small">${i.mud.slice(0,14).map(x=>`<span class="imp-d">${fmtS(x.d)} ${val(x.old)}→${val(x.nv)}</span>`).join(' ')}${i.mud.length>14?` <span class="muted">+${i.mud.length-14}</span>`:''}</td></tr>`).join(''):'<tr><td colspan="4" class="muted">A planilha é igual à escala da ferramenta — nada a alterar.</td></tr>'}</tbody></table></div>
+    <p class="hint">Os dias do mês dos colaboradores reconhecidos ficam iguais à planilha (célula vazia apaga o lançamento). Acionamentos marcados são mantidos onde o plantão não mudou. Fica registrado no histórico de alterações.</p></div>
+    <div class="mf"><span class="sp"></span><button class="btn" data-act="close">Cancelar</button>${muda.length?`<button class="btn pri" data-act="ok">Aplicar ${sum(muda.map(i=>i.mud.length))} alterações</button>`:''}</div>`,
+  act(a){if(a==='close')return closeModal();if(a!=='ok')return;let n=0;muda.forEach(i=>i.mud.forEach(x=>{setV(i.c.id,x.d,x.nv??null);n++;}));touch();closeModal();ui.ym=P.ym;render();toast(`Escala de ${ymLabel(P.ym)} atualizada com a planilha · ${n} dias alterados`);}});}
+ACT.escImport=async el=>{const f=el.files&&el.files[0];el.value='';if(!f)return;if(!canEditAny())return deny();
+  try{toast('Lendo a planilha…');await loadScript(XLSX_URL);const wb=XLSX.read(await f.arrayBuffer(),{type:'array'});const abas=abasMensais(wb);
+    if(!abas.length)return toast('Não encontrei abas no formato “Mês Ano” (ex.: Dezembro 2026).');
+    const go=ab=>{let rows;try{rows=lerAba(wb.Sheets[ab.nome],ab.ym);}catch(e){return toast(`Aba ${ab.nome}: ${e.message}`);}if(!rows.length)return toast(`A aba ${ab.nome} não tem colaboradores com matrícula VT.`);abrirPlano(planoImport(ab.ym,rows));};
+    const alvo=abas.filter(a=>a.ym===ui.ym).pop();if(alvo)return go(alvo);
+    // a aba do mês aberto não existe: deixa escolher
+    openModal({render:()=>`${mHead('Qual mês atualizar?')}<div class="mb"><p>A planilha não tem a aba de <b>${ymLabel(ui.ym)}</b>. Escolha uma das abas:</p><div class="regs">${abas.slice().reverse().slice(0,6).map((a,i)=>`<button class="btn" data-act="aba" data-i="${abas.length-1-i}" style="justify-content:flex-start">${esc(a.nome)}</button>`).join('')}</div></div><div class="mf"><span class="sp"></span><button class="btn" data-act="close">Cancelar</button></div>`,
+      act(a,b){if(a==='close')return closeModal();if(a==='aba'){const ab=abas[+b.dataset.i];closeModal();go(ab);}}});
+  }catch(e){toast('Erro ao ler a planilha: '+(e.message||e));}};
 
 /* ================= login ================= */
 let LOGIN={mode:'entrar',msg:'',err:''};
