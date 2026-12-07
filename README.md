@@ -33,7 +33,7 @@ Segredos (GitHub → Settings → Secrets and variables → Actions → New repo
 | Nome | O que é |
 |---|---|
 | `TELEGRAM_BOT_TOKEN` | token do bot criado no @BotFather |
-| `TELEGRAM_CHAT_ID` | id do grupo (número negativo, ex.: -1001234567890) |
+| `TELEGRAM_CHAT_ID` | opcional: id do grupo (número negativo). Sem ele, o robô acha sozinho o grupo onde o bot foi adicionado e mostra o número no registro da execução |
 | `GE_URL` | endereço da ferramenta na Vercel |
 | `GE_EMAIL` / `GE_SENHA` | conta da ferramenta usada pelo robô (perfil Leitura basta) |
 

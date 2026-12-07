@@ -4,14 +4,32 @@
 // FORCAR=1 envia mesmo fora do dia (para teste).
 import { chromium } from 'playwright';
 
-const { GE_URL, GE_EMAIL, GE_SENHA, TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID, FORCAR } = process.env;
-for (const [k, v] of Object.entries({ GE_URL, GE_EMAIL, GE_SENHA, TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID }))
+const { GE_URL, GE_EMAIL, GE_SENHA, TELEGRAM_BOT_TOKEN, FORCAR } = process.env;
+let { TELEGRAM_CHAT_ID } = process.env;
+for (const [k, v] of Object.entries({ GE_URL, GE_EMAIL, GE_SENHA, TELEGRAM_BOT_TOKEN }))
   if (!v) { console.error(`Falta o segredo ${k} no GitHub (Settings > Secrets and variables > Actions).`); process.exit(1); }
 
 const tg = async (metodo, form) => {
   const r = await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/${metodo}`, { method: 'POST', body: form });
   const j = await r.json(); if (!j.ok) throw new Error(`Telegram ${metodo}: ${j.description}`); return j;
 };
+
+// sem TELEGRAM_CHAT_ID: descobre sozinho o grupo onde o bot foi adicionado (vale por 24h após adicionar ou mandar mensagem no grupo)
+if (!TELEGRAM_CHAT_ID) {
+  const r = await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/getUpdates`).then(x => x.json());
+  if (!r.ok) { console.error('Token do bot inválido:', r.description); process.exit(1); }
+  const chats = new Map();
+  for (const u of r.result) for (const m of [u.message, u.my_chat_member, u.channel_post, u.edited_message]) {
+    const c = m && m.chat; if (c && (c.type === 'group' || c.type === 'supergroup' || c.type === 'channel')) chats.set(c.id, c.title);
+  }
+  if (chats.size !== 1) {
+    console.error(chats.size ? `O bot está em ${chats.size} grupos: ${[...chats].map(([i, t]) => `${t} (${i})`).join(', ')}. Crie o segredo TELEGRAM_CHAT_ID com o número do grupo certo.`
+      : 'Não achei o grupo. Adicione o bot ao grupo (ou mande uma mensagem no grupo) e rode de novo em até 24h.');
+    process.exit(1);
+  }
+  [[TELEGRAM_CHAT_ID]] = [...chats];
+  console.log(`Grupo encontrado: ${chats.get(TELEGRAM_CHAT_ID)} (${TELEGRAM_CHAT_ID}). Para não depender disso, crie o segredo TELEGRAM_CHAT_ID com esse número.`);
+}
 
 const browser = await chromium.launch();
 const ctx = await browser.newContext({ timezoneId: 'America/Sao_Paulo', locale: 'pt-BR', viewport: { width: 1400, height: 900 } });
