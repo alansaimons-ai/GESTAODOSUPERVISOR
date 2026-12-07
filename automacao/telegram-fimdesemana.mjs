@@ -18,10 +18,12 @@ const tg = async (metodo, form) => {
 if (!TELEGRAM_CHAT_ID) {
   const r = await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/getUpdates`).then(x => x.json());
   if (!r.ok) { console.error('Token do bot inválido:', r.description); process.exit(1); }
-  const chats = new Map();
+  const chats = new Map(), privados = new Map();
   for (const u of r.result) for (const m of [u.message, u.my_chat_member, u.channel_post, u.edited_message]) {
-    const c = m && m.chat; if (c && (c.type === 'group' || c.type === 'supergroup' || c.type === 'channel')) chats.set(c.id, c.title);
+    const c = m && m.chat; if (!c) continue;
+    if (c.type === 'group' || c.type === 'supergroup' || c.type === 'channel') chats.set(c.id, c.title); else if (c.type === 'private') privados.set(c.id, c.first_name || c.username);
   }
+  if (!chats.size && privados.size === 1) { const [[id, nome]] = [...privados]; chats.set(id, `conversa privada com ${nome}`); console.log('Nenhum grupo encontrado — enviando na conversa privada com o bot (teste). Adicione o bot ao grupo para enviar lá.'); }
   if (chats.size !== 1) {
     console.error(chats.size ? `O bot está em ${chats.size} grupos: ${[...chats].map(([i, t]) => `${t} (${i})`).join(', ')}. Crie o segredo TELEGRAM_CHAT_ID com o número do grupo certo.`
       : 'Não achei o grupo. Adicione o bot ao grupo (ou mande uma mensagem no grupo) e rode de novo em até 24h.');
