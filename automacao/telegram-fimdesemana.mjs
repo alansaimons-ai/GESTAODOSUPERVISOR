@@ -9,9 +9,17 @@ let { TELEGRAM_CHAT_ID } = process.env;
 for (const [k, v] of Object.entries({ GE_URL, GE_EMAIL, GE_SENHA, TELEGRAM_BOT_TOKEN }))
   if (!v) { console.error(`Falta o segredo ${k} no GitHub (Settings > Secrets and variables > Actions).`); process.exit(1); }
 
+// grupo virou "supergrupo" (acontece ao adicionar admins/membros): o Telegram troca o número; seguimos para o novo
 const tg = async (metodo, form) => {
-  const r = await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/${metodo}`, { method: 'POST', body: form });
-  const j = await r.json(); if (!j.ok) throw new Error(`Telegram ${metodo}: ${j.description}`); return j;
+  let r = await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/${metodo}`, { method: 'POST', body: form });
+  let j = await r.json();
+  const novo = j.parameters && j.parameters.migrate_to_chat_id;
+  if (!j.ok && novo) {
+    console.log(`O grupo virou supergrupo. Número novo: ${novo} — atualize o segredo TELEGRAM_CHAT_ID com esse número.`);
+    TELEGRAM_CHAT_ID = String(novo); form.set('chat_id', TELEGRAM_CHAT_ID);
+    r = await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/${metodo}`, { method: 'POST', body: form }); j = await r.json();
+  }
+  if (!j.ok) throw new Error(`Telegram ${metodo}: ${j.description}`); return j;
 };
 
 // sem TELEGRAM_CHAT_ID: descobre sozinho o grupo onde o bot foi adicionado (vale por 24h após adicionar ou mandar mensagem no grupo)
