@@ -50,12 +50,16 @@ try {
   // foto (aparece na conversa) + documento em alta resolução quando a imagem é muito alta
   const f = new FormData(); f.append('chat_id', TELEGRAM_CHAT_ID); f.append('caption', `📅 ${r.titulo} · Planta Interna SP`);
   f.append('photo', new Blob([png], { type: 'image/png' }), r.nome);
+  let erroImg = null;
   try { await tg('sendPhoto', f); }
-  catch (e) { const d = new FormData(); d.append('chat_id', TELEGRAM_CHAT_ID); d.append('caption', `📅 ${r.titulo}`); d.append('document', new Blob([png], { type: 'image/png' }), r.nome); await tg('sendDocument', d); }
-  if (r.texto) {
-    const t = new FormData(); t.append('chat_id', TELEGRAM_CHAT_ID);
-    t.append('text', r.texto.replace(/\*/g, '').replace(/_/g, '').slice(0, 4000)); await tg('sendMessage', t);
+  catch (e) {
+    console.log('Foto não enviada:', e.message);
+    try { const d = new FormData(); d.append('chat_id', TELEGRAM_CHAT_ID); d.append('caption', `📅 ${r.titulo}`); d.append('document', new Blob([png], { type: 'image/png' }), r.nome); await tg('sendDocument', d); }
+    catch (e2) { erroImg = e2; }
   }
+  const texto = (r.texto || `📅 ${r.titulo}`).replace(/\*/g, '').replace(/_/g, '');
+  if (r.texto || erroImg) { const t = new FormData(); t.append('chat_id', TELEGRAM_CHAT_ID); t.append('text', texto.slice(0, 4000)); await tg('sendMessage', t); }
+  if (erroImg) throw new Error(`a imagem não foi enviada (${erroImg.message}). No grupo, dê ao bot permissão para enviar fotos (ou torne-o administrador). O texto foi enviado.`);
   console.log('Enviado:', r.titulo);
 } catch (e) { console.error('Falhou:', e.message); await page.screenshot({ path: 'erro.png', fullPage: true }).catch(() => {}); process.exit(1); }
 finally { await browser.close(); }
