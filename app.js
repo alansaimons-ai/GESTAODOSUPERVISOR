@@ -605,7 +605,7 @@ function rEscala(){
     return `<div class="wkc"><h4><span>${diasLabel(b.dias)}${b.dias.some(isHol)?' <span class="badge b-wa">feriado</span>':''}</span><button class="btn sm" data-act="copyWk" data-k="${b.key}">Copiar</button></h4>${lines||'<span class="muted small">Sem plantonistas lançados</span>'}</div>`;}).join('');
   return pageHead('Escala de plantão','Escala','Mesmo formato da planilha: número na célula = horas de sobreaviso no dia. Clique numa célula para lançar, trocar ou marcar acionamento.')+metaBanner(ym)+`
   <div class="bar"><div class="mnav"><button class="btn" data-act="ym" data-v="-1">‹</button><b>${ymLabel(ym)}</b><button class="btn" data-act="ym" data-v="1">›</button></div>
-  ${msel('escAreas','Áreas',opt('escAreas',areasSorted().map(x=>({v:x.id,l:x.nome}))),{all:'Todas as áreas'})}<span class="sp"></span>
+  ${msel('escAreas','Áreas',opt('escAreas',areasSorted().map(x=>({v:x.id,l:x.nome,s:String(colabsOfArea(x.id,ui.ym).length)}))),{all:'Todas as áreas'})}<span class="sp"></span>
   <button class="btn needs-edit" data-act="newSN">+ Sobreaviso em vários dias</button>${shareBtn()}<label class="btn needs-edit" title="Atualiza a escala do mês aberto com a planilha no modelo da equipe (aba “Mês Ano”)">⇪ Atualizar com Excel<input type="file" accept=".xlsx,.xlsm,.xls" data-chg="escImport" style="display:none"></label><button class="btn" data-act="copyTsv">Copiar para Excel</button><button class="btn dan needs-edit" data-act="limpar" title="Remove sobreavisos, J3 e folgas de plantão do mês (mantém férias, BH, FA e atestados)">✕ Limpar escala</button><button class="btn pri needs-edit" data-act="gen">⚙ Gerar escala ${ui.escAreas.length===1?'da área':ui.escAreas.length?`das ${ui.escAreas.length} áreas`:'de todas as áreas'}</button></div>
   ${alerts.length?`<div class="card"><h3>Alertas (${alerts.filter(a=>a.lvl==='err').length} críticos · ${alerts.filter(a=>a.lvl==='warn').length} atenção · ${alerts.filter(a=>a.lvl==='info').length} info)</h3>${alertHtml(shown)}${alerts.length>6?`<button class="btn sm" data-act="allAl">${ui.allAl?'Mostrar menos':`Ver todos os ${alerts.length}`}</button>`:''}</div>`:'<div class="alert ok">✅ Escala dentro das regras.</div>'}
   ${orientacoesHtml()}<div class="legend"><span><i class="tag t-SA">24</i>Horas de sobreaviso (⚡ acionado)</span><span><i class="tag t-J3">J3</i>Plantão 08h–17h</span><span><i class="tag t-F">FO</i>Folga</span><span><i class="tag t-FE">FE</i>Férias</span><span><i class="tag t-BH">BH</i>Banco de horas</span><span><i class="tag t-FA">FA</i>Folga abonada</span><span><i class="tag t-AT">AT</i>Atestado</span><span><i class="tag t-X">M</i>Outros</span></div>
@@ -688,8 +688,9 @@ function rFerias(){
   const roll=ui.fview!=='ano';const y=ui.year,startYm=roll?todayS().slice(0,7):`${y}-01`;const months=Array.from({length:12},(_,i)=>ymAdd(startYm,i));const from=months[0]+'-01',to=months[11]+'-'+pad(daysInMonth(months[11])),today=todayS();const cd=conflictData(from,to);
   const lbl=roll?`${ymShort(months[0])} – ${ymShort(months[11])}`:String(y);
   let gs=groups();
-  if(ui.fSup)gs=gs.filter(g=>g.key===ui.fSup);
-  if(ui.fArea)gs=gs.map(g=>({...g,members:g.members.filter(m=>m.funcao==='gerente'||m.areaId===ui.fArea)}));
+  if(!Array.isArray(ui.fSups))ui.fSups=ui.fSup?[ui.fSup]:[];if(!Array.isArray(ui.fAreas))ui.fAreas=ui.fArea?[ui.fArea]:[];if(!ui.fview)ui.fview='12m';
+  if(ui.fSups.length)gs=gs.filter(g=>ui.fSups.includes(g.key));
+  if(ui.fAreas.length)gs=gs.map(g=>({...g,members:g.members.filter(m=>m.funcao==='gerente'||ui.fAreas.includes(m.areaId))}));
   const q=(ui.q||'').toLowerCase();if(q)gs=gs.map(g=>({...g,members:g.members.filter(m=>(m.nome+' '+m.matricula).toLowerCase().includes(q))}));
   gs=gs.filter(g=>g.members.length);
   const segs=months.map(monthSegs);
@@ -704,9 +705,9 @@ function rFerias(){
         return `<td class="fc ${j===ss.length-1?'me':''}" data-act="ferCell" data-c="${c.id}" data-d="${s[0]}" ${tip?`title="${esc(tip)}"`:''}><div class="seg">${s.map(d=>`<i class="${cs.has(d)?'c':vs.has(d)?'v':isHol(d)?'h':isWE(d)?'w':''}${d===today?' t':''}"></i>`).join('')}</div></td>`;}).join('')).join('')+`</tr>`;});});
   const list=cd.list,launches=state.ferias.filter(f=>{const d=f.inicio||f.periodo;return d>=from&&d<=to;}).sort((a,b)=>cmp(a.inicio||a.periodo,b.inicio||b.periodo));
   return pageHead('Painel de férias','Férias','Visão gerencial por semana. Técnicos da mesma supervisão de férias ao mesmo tempo, ou supervisores e gerente juntos, aparecem em vermelho. Clique numa linha ou semana para lançar.')+`
-  <div class="bar"><select data-ui="fview"><option value="12m" ${roll?'selected':''}>Próximos 12 meses</option><option value="ano" ${roll?'':'selected'}>Ano civil</option></select>${roll?'':`<div class="mnav"><button class="btn" data-act="fy" data-v="-1">‹</button><b style="min-width:60px">${y}</b><button class="btn" data-act="fy" data-v="1">›</button></div>`}
-  <select data-ui="fArea"><option value="">Todas as áreas</option>${areasSorted().map(a=>`<option value="${a.id}" ${ui.fArea===a.id?'selected':''}>${esc(a.nome)}</option>`).join('')}</select>
-  ${state.supervisoes.length?`<select data-ui="fSup"><option value="">Todas as supervisões</option><option value="lid" ${ui.fSup==='lid'?'selected':''}>Liderança</option>${state.supervisoes.map(s=>`<option value="${s.id}" ${ui.fSup===s.id?'selected':''}>${esc(s.nome)}</option>`).join('')}</select>`:''}
+  <div class="bar">${msel('fview','Período',[{v:'12m',l:'Próximos 12 meses'},{v:'ano',l:'Ano civil'}],{single:true})}${roll?'':`<div class="mnav"><button class="btn" data-act="fy" data-v="-1">‹</button><b style="min-width:60px">${y}</b><button class="btn" data-act="fy" data-v="1">›</button></div>`}
+  ${msel('fAreas','Área',areasSorted().map(a=>({v:a.id,l:a.nome,s:String(activeColabs().filter(c=>c.areaId===a.id).length)})),{all:'Todas as áreas'})}
+  ${state.supervisoes.length?msel('fSups','Supervisão',[{v:'lid',l:'Liderança',s:String(activeColabs().filter(c=>c.funcao!=='tecnico').length)},...state.supervisoes.map(x=>({v:x.id,l:x.nome,s:String(activeColabs().filter(c=>c.supervisaoId===x.id&&c.funcao==='tecnico').length)}))],{all:'Todas as supervisões'}):''}
   <input id="fq" data-uiq="q" placeholder="Buscar colaborador…" value="${esc(ui.q||'')}" style="width:200px"><span class="sp"></span><button class="btn pri needs-edit" data-act="newFer">+ Lançar férias</button></div>
   <div class="legend"><span><i style="width:14px;height:12px;background:var(--lilac);display:inline-block;border-radius:2px"></i>Férias</span><span><i style="width:14px;height:12px;background:var(--neg);display:inline-block;border-radius:2px"></i>Conflito</span><span><i style="width:14px;height:12px;background:#e8eab8;display:inline-block;border-radius:2px"></i>Feriado</span><span>Saldo disponível ao lado do nome</span></div>
   <div class="fpwrap" data-keep="fp">${gs.length?`<table class="fp"><thead><tr><th class="nm" rowspan="2">Colaborador</th>${h1}</tr><tr>${h2}</tr></thead><tbody>${body}</tbody></table>`:'<div class="empty">Nenhum colaborador para os filtros escolhidos.</div>'}</div>
@@ -927,25 +928,35 @@ window.addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(['ge
 const MS={k:null};
 // opts: [{v,l,s}] · ui[k] = [] significa "todos"
 function msel(k,label,opts,o={}){
-  const single=!!o.single,open=MS.k===k;
+  MS_OPTS[k]=opts;const single=!!o.single,open=MS.k===k;
   const sel=single?ui[k]:(Array.isArray(ui[k])?ui[k]:[]);
   const on=single?opts.filter(x=>x.v===sel):opts.filter(x=>sel.includes(x.v));
   const resumo=single?(on[0]?.l||o.all||'—'):!on.length?(o.all||'Todos'):on.length<=2?on.map(x=>x.l).join(', '):`${on.length} de ${opts.length}`;
-  const chk=x=>single?x.v===sel:(!sel.length||sel.includes(x.v));
-  return `<div class="ms ${open?'open':''} ${!single&&on.length?'has':''}"><button type="button" class="ms-b" data-act="msOpen" data-k="${k}" aria-expanded="${open}"><span class="ms-l">${label}</span><span class="ms-v" title="${esc(resumo)}">${esc(resumo)}</span><span class="ms-c">▾</span></button>${open?`<div class="ms-p" role="listbox">${single?'':`<div class="ms-h"><a data-act="msAll" data-k="${k}">${esc(o.all||'Todos')}</a>${opts.length>8?`<span class="muted small">${opts.length} opções</span>`:''}</div>`}<div class="ms-list">${opts.map(x=>`<div class="ms-o ${chk(x)?'on':''}" data-act="msTog" data-k="${k}" data-v="${esc(x.v)}" ${single?'data-single="1"':''} role="option" aria-selected="${chk(x)}"><i class="ck ${single?'rd':''}"></i><span class="t">${esc(x.l)}</span>${x.s!=null?`<small>${esc(x.s)}</small>`:''}${single?'':`<a class="so" data-act="msOnly" data-k="${k}" data-v="${esc(x.v)}" title="Selecionar somente esta opção">só</a>`}</div>`).join('')}</div></div>`:''}</div>`;
+  let pop='';
+  if(open){const dr=single?null:(MS.draft||[]);const srt=MS.sort[k];let L=opts.slice();if(srt)L.sort((a,b)=>a.l.localeCompare(b.l,'pt-BR',{numeric:true})*(srt==='asc'?1:-1));
+    const chk=x=>single?x.v===sel:dr.includes(x.v);
+    pop=`<div class="ms-p" role="dialog" aria-label="${esc(label)}"><div class="ms-t"><b>${esc(label)}</b><span class="sp"></span><a class="${srt==='asc'?'on':''}" data-act="msSort" data-k="${k}" data-v="asc">↑ crescente</a><a class="${srt==='desc'?'on':''}" data-act="msSort" data-k="${k}" data-v="desc">↓ decrescente</a></div>
+      ${opts.length>5?`<input class="ms-q" type="search" placeholder="Buscar valor…" autocomplete="off">`:''}
+      <div class="ms-list">${L.map(x=>`<div class="ms-o ${chk(x)?'on':''}" data-act="msTog" data-k="${k}" data-v="${esc(x.v)}" ${single?'data-single="1"':''} role="option" aria-selected="${chk(x)}" data-txt="${esc(nrm(x.l))}"><i class="ck ${single?'rd':''}"></i><span class="t">${esc(x.l)}</span>${x.s!=null&&x.s!==''?`<small>${esc(x.s)}</small>`:''}</div>`).join('')}<div class="ms-vazio muted small" style="display:none;padding:8px">Nenhum valor encontrado</div></div>
+      ${single?'':`<div class="ms-f"><a data-act="msAll" data-k="${k}">Todos</a><a data-act="msNone" data-k="${k}">Nenhum</a><span class="sp"></span><button type="button" class="btn pri" data-act="msApply" data-k="${k}">Aplicar</button></div>`}</div>`;}
+  return `<div class="ms ${open?'open':''} ${!single&&on.length?'has':''}"><button type="button" class="ms-b" data-act="msOpen" data-k="${k}" aria-expanded="${open}"><span class="ms-l">${label}</span><span class="ms-v" title="${esc(resumo)}">${esc(resumo)}</span><span class="ms-c">▾</span></button>${pop}</div>`;
 }
 const fbar=(items,right)=>`<div class="fbar">${items.join('')}${right?`<span class="sp"></span>${right}`:''}</div>`;
-document.addEventListener('click',e=>{if(MS.k&&!e.target.closest('.ms')){MS.k=null;document.querySelectorAll('.ms.open').forEach(n=>{n.classList.remove('open');const p=n.querySelector('.ms-p');if(p)p.remove();});}},true);
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&MS.k){MS.k=null;render();}});
-const MS_OPTS={};// k -> lista completa (para "todos" ao desmarcar)
+document.addEventListener('click',e=>{if(MS.k&&!e.target.closest('.ms')){MS.k=null;MS.draft=null;document.querySelectorAll('.ms.open').forEach(n=>{n.classList.remove('open');const p=n.querySelector('.ms-p');if(p)p.remove();});}},true);
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&MS.k){MS.k=null;MS.draft=null;render();}if(e.key==='Enter'&&MS.k&&e.target.classList&&e.target.classList.contains('ms-q')){const b=document.querySelector('.ms.open [data-act=msApply]');if(b)b.click();}});
+document.addEventListener('input',e=>{const q=e.target;if(!q.classList||!q.classList.contains('ms-q'))return;e.stopImmediatePropagation();const t=nrm(q.value);const p=q.closest('.ms-p');let n=0;p.querySelectorAll('.ms-o').forEach(o=>{const ok=!t||o.dataset.txt.includes(t);o.style.display=ok?'':'none';if(ok)n++;});p.querySelector('.ms-vazio').style.display=n?'none':'';},true);
+const MS_OPTS={};MS.sort={};MS.draft=null;
+const msPaint=k=>{document.querySelectorAll(`.ms.open .ms-o[data-k="${k}"]`).forEach(o=>{const v=MS.draft.includes(o.dataset.v);o.classList.toggle('on',v);o.setAttribute('aria-selected',v);});};
 Object.assign(ACT,{
-  msOpen:el=>{const k=el.dataset.k;MS.k=MS.k===k?null:k;render();},
-  msAll:el=>{ui[el.dataset.k]=[];persistUI();render();},
-  msOnly:(el,e)=>{e&&e.stopPropagation();ui[el.dataset.k]=[el.dataset.v];persistUI();render();},
-  msTog:(el,e)=>{if(e&&e.target.closest('.so'))return;const k=el.dataset.k,v=el.dataset.v;
-    if(el.dataset.single){ui[k]=v;MS.k=null;persistUI();render();return;}
-    const all=(MS_OPTS[k]||[]).map(x=>x.v);let s=Array.isArray(ui[k])&&ui[k].length?ui[k].slice():all.slice();
-    s=s.includes(v)?s.filter(x=>x!==v):[...s,v];if(!s.length||s.length>=all.length)s=[];ui[k]=s;persistUI();render();}
+  msOpen:el=>{const k=el.dataset.k;if(MS.k===k){MS.k=null;MS.draft=null;}else{MS.k=k;const all=(MS_OPTS[k]||[]).map(x=>x.v);const cur=Array.isArray(ui[k])?ui[k]:[];MS.draft=cur.length?cur.slice():all;}render();setTimeout(()=>{const q=document.querySelector('.ms.open .ms-q');if(q&&window.innerWidth>760)q.focus();},0);},
+  msSort:el=>{const k=el.dataset.k;MS.sort[k]=MS.sort[k]===el.dataset.v?null:el.dataset.v;render();},
+  msAll:el=>{const k=el.dataset.k;const vis=[...document.querySelectorAll(`.ms.open .ms-o[data-k="${k}"]`)].filter(o=>o.style.display!=='none').map(o=>o.dataset.v);MS.draft=[...new Set([...MS.draft,...vis])];msPaint(k);},
+  msNone:el=>{const k=el.dataset.k;const vis=new Set([...document.querySelectorAll(`.ms.open .ms-o[data-k="${k}"]`)].filter(o=>o.style.display!=='none').map(o=>o.dataset.v));MS.draft=MS.draft.filter(v=>!vis.has(v));msPaint(k);},
+  msTog:el=>{const k=el.dataset.k,v=el.dataset.v;
+    if(el.dataset.single){ui[k]=v;MS.k=null;MS.draft=null;persistUI();render();return;}
+    MS.draft=MS.draft.includes(v)?MS.draft.filter(x=>x!==v):[...MS.draft,v];msPaint(k);},
+  msApply:el=>{const k=el.dataset.k,all=(MS_OPTS[k]||[]).map(x=>x.v);if(!MS.draft.length)return toast('Selecione ao menos uma opção');
+    ui[k]=MS.draft.length>=all.length?[]:all.filter(v=>MS.draft.includes(v));MS.k=null;MS.draft=null;persistUI();render();}
 });
 function opt(k,list){MS_OPTS[k]=list;return list;}
 
@@ -968,8 +979,8 @@ const periodoLabel=ms=>ms.length?(ms.length===1?ymLabel(ms[0]):`${ymShort(ms[0])
 function filtrosComuns(extra){
   return [msel('hAnos','Ano',opt('hAnos',anosOpts()),{all:'Todos os anos'}),
     msel('hMeses','Mês',opt('hMeses',mesesOpts()),{all:'Todos os meses'}),
-    msel('hAreas','Área',opt('hAreas',areasSorted().map(a=>({v:a.id,l:areaShort(a.nome),s:''}))),{all:'Todas as áreas'}),
-    msel('hSups','Supervisão',opt('hSups',[...state.supervisoes.map(s=>({v:s.id,l:s.nome})),{v:'',l:'Sem supervisão'}]),{all:'Todas'}),...(extra||[])];
+    msel('hAreas','Área',opt('hAreas',areasSorted().map(a=>({v:a.id,l:areaShort(a.nome),s:String(state.colaboradores.filter(c=>c.areaId===a.id&&c.ativo!==false).length)}))),{all:'Todas as áreas'}),
+    msel('hSups','Supervisão',opt('hSups',[...state.supervisoes.map(s=>({v:s.id,l:s.nome,s:String(activeColabs().filter(c=>c.supervisaoId===s.id).length)})),{v:'',l:'Sem supervisão',s:String(activeColabs().filter(c=>!c.supervisaoId).length)}]),{all:'Todas'}),...(extra||[])];
 }
 const HV=[['escala','Escala e rodízio'],['consumo','Consumo de horas x meta'],['he','Horas extras justificadas']];
 function histHead(tools){return pageHead('Histórico','Histórico','Planta Interna SP · escala, consumo de horas de sobreaviso e horas extras justificadas',`<button class="btn" data-act="shareRes" title="Compartilhar o resultado (imagem, PDF, Excel ou texto)">↗ Compartilhar</button>`+tools)+`<div class="subtabs">${HV.map(([k,l])=>`<button class="${ui.hv===k?'on':''}" data-act="hv" data-v="${k}">${l}</button>`).join('')}</div>`;}
