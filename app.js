@@ -818,7 +818,7 @@ function rConfig(){
    <div class="bar"><button class="btn" data-act="exportJson">Copiar backup (JSON)</button><label class="btn needs-admin" style="flex-direction:row;font-size:14px">Importar arquivo…<input type="file" accept=".json,application/json" data-chg="importFile" style="display:none"></label></div>
    <div class="needs-admin"><textarea id="imp" placeholder="…ou cole aqui o conteúdo do backup" style="width:100%;height:80px;font-family:monospace;font-size:12px"></textarea><div class="bar" style="margin-top:8px"><button class="btn" data-act="importPaste">Importar texto colado</button></div></div></div>
   ${ROLE()!=='leitura'?`<div class="card"><h3>Histórico de alterações</h3><p class="hint" style="margin-top:0">Toda alteração fica registrada no banco com usuário, data e o valor anterior.</p>${AUDIT?auditHtml():'<button class="btn" data-act="loadAudit">Carregar últimas alterações</button>'}</div>`:''}
-  ${metasCard()}<div class="card"><h3>Regras do gerador</h3><div class="fg"><label>Sem plantão nos dias antes das férias<input type="number" min="0" max="10" data-chg="cfgNum" data-k="semPlantaoAntesFerias" value="${vacBuf().antes}" ${isAdmin()?'':'disabled'}></label><label>Sem plantão nos dias após o retorno<input type="number" min="0" max="10" data-chg="cfgNum" data-k="semPlantaoAposFerias" value="${vacBuf().depois}" ${isAdmin()?'':'disabled'}></label></div><p class="hint">Ex.: com 3 dias, quem sai de férias na segunda não pega o plantão do fim de semana anterior nem a noite de sexta. Se a equipe não tiver outra pessoa disponível, o gerador escala assim mesmo e mostra um alerta.</p></div>
+  ${metasCard()}${telegramCard()}<div class="card"><h3>Regras do gerador</h3><div class="fg"><label>Sem plantão nos dias antes das férias<input type="number" min="0" max="10" data-chg="cfgNum" data-k="semPlantaoAntesFerias" value="${vacBuf().antes}" ${isAdmin()?'':'disabled'}></label><label>Sem plantão nos dias após o retorno<input type="number" min="0" max="10" data-chg="cfgNum" data-k="semPlantaoAposFerias" value="${vacBuf().depois}" ${isAdmin()?'':'disabled'}></label></div><p class="hint">Ex.: com 3 dias, quem sai de férias na segunda não pega o plantão do fim de semana anterior nem a noite de sexta. Se a equipe não tiver outra pessoa disponível, o gerador escala assim mesmo e mostra um alerta.</p></div>
   ${regrasCard()}<div class="card"><h3>Regras fixas do sistema</h3><ul class="rules small">
    <li><b>Véspera e retorno de férias</b>: sem plantão nos ${vacBuf().antes} dia(s) antes do início das férias e no(s) ${vacBuf().depois} dia(s) após o retorno, quando houver outra pessoa disponível.</li>
    <li><b>Formato</b>: igual à planilha — número na célula = horas de sobreaviso no dia; J3, FO, BH, FA, AT como siglas. Férias vêm do módulo de férias (FE).</li>
@@ -1452,6 +1452,40 @@ async function shareTela(titulo,extra={}){toast('Gerando a imagem…');let cv;tr
     async act(a,el){if(a==='close')return closeModal();if(a==='fmt'){EXP.fmt=el.dataset.v;return drawModal();}if(a==='exp')return exportar(el.dataset.v,src,el);}});}
 ACT.shareRes=()=>{const v=ui.hv,map={escala:['copyHist','Histórico · escala e rodízio'],consumo:['copyCons','Histórico · consumo de horas x meta'],he:['copyHE','Histórico · horas extras']}[v];
   shareTela(`Compartilhar resultado — ${map[1]}`,{nome:`historico-${v}-${todayS()}`,xlsx:()=>tsvXlsx(tsvDe(map[0]),map[1].replace('Histórico · ','')),text:()=>tsvDe(map[0])});};
+
+
+/* =====================================================================
+   ENVIO AUTOMÁTICO PARA O TELEGRAM (usado pelo robô do GitHub Actions)
+   o robô entra com uma conta da ferramenta, chama GE_bot() e envia a imagem
+   ===================================================================== */
+const TG_DEF={ativo:false,fone:true,escuro:false,ferias:true,texto:true,aids:[]};
+const tgCfg=()=>Object.assign({},TG_DEF,state.config.telegram||{});
+window.GE_bot=async function(o={}){const cfg=tgCfg();const J=proxJanela(),hoje=todayS();
+  if(!o.forcar&&!cfg.ativo)return{enviar:false,motivo:'envio automático desligado em Configurações'};
+  if(!o.forcar&&J.ini!==hoje)return{enviar:false,motivo:`hoje (${fmt(hoje)}) não é o último dia útil antes do plantão — o envio será em ${fmt(J.ini)}`};
+  const bak={...SHARE};Object.assign(SHARE,{tipo:'prox',fone:cfg.fone,ferias:cfg.ferias,resumo:true,escuro:cfg.escuro,aids:(cfg.aids||[]).filter(id=>area(id)),filtro:[],ym:J.ini.slice(0,7)});
+  const box=document.createElement('div');box.style.cssText='position:absolute;left:-30000px;top:0;';box.innerHTML=shareHtml();document.body.appendChild(box);
+  try{await loadScript('https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js');const el=box.querySelector('#shareSheet');
+    const cv=await html2canvas(el,{backgroundColor:SHARE.escuro?'#1E1D26':'#ffffff',scale:2,useCORS:true,width:el.scrollWidth,height:el.scrollHeight,windowWidth:el.scrollWidth+80});
+    return{enviar:true,titulo:`Plantão ${diasLabel(J.b.dias)}`,png:cv.toDataURL('image/png'),texto:cfg.texto?proxText():'',nome:`plantao-${J.b.dias[0]}.png`};}
+  finally{box.remove();Object.assign(SHARE,bak);}};
+function telegramCard(){const c=tgCfg(),J=proxJanela(),dis=isAdmin()?'':'disabled';
+  return `<div class="card"><h3>Envio automático no Telegram ${c.ativo?'<span class="badge b-ok">ligado</span>':'<span class="badge">desligado</span>'}</h3>
+  <p class="hint" style="margin-top:0">Todo último dia útil antes do fim de semana (sexta, ou quinta quando a sexta é feriado), às 17h, o robô envia ao grupo do Telegram a imagem <b>Próximo fim de semana</b>. Próximo envio: <b>${DSEM[dow(J.ini)]} ${fmt(J.ini)}</b>, plantão ${diasLabel(J.b.dias)}.</p>
+  <div class="fg" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr))">
+    <label class="chk"><input type="checkbox" data-chg="tgSet" data-k="ativo" ${c.ativo?'checked':''} ${dis}> Envio automático ligado</label>
+    <label class="chk"><input type="checkbox" data-chg="tgSet" data-k="fone" ${c.fone?'checked':''} ${dis}> Mostrar telefones</label>
+    <label class="chk"><input type="checkbox" data-chg="tgSet" data-k="ferias" ${c.ferias?'checked':''} ${dis}> Incluir férias</label>
+    <label class="chk"><input type="checkbox" data-chg="tgSet" data-k="texto" ${c.texto?'checked':''} ${dis}> Enviar também em texto</label>
+    <label class="chk"><input type="checkbox" data-chg="tgSet" data-k="escuro" ${c.escuro?'checked':''} ${dis}> Fundo escuro</label>
+  </div>
+  <div style="margin:6px 0 4px" class="small muted">Áreas no envio (nenhuma marcada = todas):</div><div class="dows">${areasSorted().map(a=>`<label class="chk"><input type="checkbox" data-chg="tgArea" value="${a.id}" ${(c.aids||[]).includes(a.id)?'checked':''} ${dis}> ${esc(areaShort(a.nome))}</label>`).join('')}</div>
+  <div class="bar" style="margin-top:12px"><button class="btn" data-act="tgPrev">Ver a imagem que será enviada</button><span class="hint">A configuração do robô (bot do Telegram e GitHub) está no README do repositório, seção “Envio automático no Telegram”.</span></div></div>`;}
+Object.assign(ACT,{
+  tgSet:el=>{if(!isAdmin()){el.checked=!el.checked;return deny();}state.config.telegram={...tgCfg(),[el.dataset.k]:el.checked};touch();render();toast('Configuração do Telegram salva');},
+  tgArea:el=>{if(!isAdmin()){el.checked=!el.checked;return deny();}const c=tgCfg();const s=new Set(c.aids||[]);el.checked?s.add(el.value):s.delete(el.value);state.config.telegram={...c,aids:[...s]};touch();render();},
+  tgPrev:()=>{const c=tgCfg();EXP.fmt='png';SHARE.fone=c.fone;SHARE.ferias=c.ferias;SHARE.escuro=c.escuro;openShare('prox',{aid:''});SHARE.aids=(c.aids||[]).slice();SHARE.filtro=SHARE.aids.slice();drawModal();}
+});
 
 /* ================= login ================= */
 let LOGIN={mode:'entrar',msg:'',err:''};

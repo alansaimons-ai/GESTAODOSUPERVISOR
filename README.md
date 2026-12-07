@@ -20,3 +20,21 @@ Todas as alterações ficam em `audit_log` (quem, quando, valor anterior e novo)
 1. Rodar `supabase/schema.sql` e depois `supabase/seed.sql` no SQL Editor do Supabase.
 2. Preencher `config.js` com a URL do projeto e a chave `anon`.
 3. Em Supabase → Authentication → URL Configuration, cadastrar a URL da Vercel como Site URL / Redirect URL.
+
+## Envio automático no Telegram
+
+Todo último dia útil antes do fim de semana (sexta, ou quinta quando a sexta é feriado), às 17h de Brasília, um robô no GitHub Actions entra na ferramenta, gera a imagem **Próximo fim de semana** e envia ao grupo do Telegram (foto + texto opcional).
+
+Arquivos: `.github/workflows/telegram-fimdesemana.yml` (agenda) e `automacao/telegram-fimdesemana.mjs` (robô).
+Opções (ligar/desligar, áreas, telefones, férias, texto, fundo escuro): **Configurações → Envio automático no Telegram** (admin).
+
+Segredos (GitHub → Settings → Secrets and variables → Actions → New repository secret):
+
+| Nome | O que é |
+|---|---|
+| `TELEGRAM_BOT_TOKEN` | token do bot criado no @BotFather |
+| `TELEGRAM_CHAT_ID` | id do grupo (número negativo, ex.: -1001234567890) |
+| `GE_URL` | endereço da ferramenta na Vercel |
+| `GE_EMAIL` / `GE_SENHA` | conta da ferramenta usada pelo robô (perfil Leitura basta) |
+
+Teste: GitHub → Actions → "Telegram - plantão do fim de semana" → Run workflow (envia na hora, mesmo fora do dia).

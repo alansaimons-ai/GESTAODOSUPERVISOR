@@ -1,0 +1,30 @@
+name: Telegram - plantão do fim de semana
+on:
+  schedule:
+    - cron: '0 20 * * 1-5'   # 17:00 de Brasília, segunda a sexta (o robô só envia no último dia útil antes do fim de semana)
+  workflow_dispatch:
+    inputs:
+      forcar:
+        description: 'Enviar agora mesmo fora do dia (teste)'
+        type: boolean
+        default: true
+jobs:
+  enviar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: npm i playwright@1.49.1 --no-save && npx playwright install --with-deps chromium
+      - run: node automacao/telegram-fimdesemana.mjs
+        env:
+          GE_URL: ${{ secrets.GE_URL }}
+          GE_EMAIL: ${{ secrets.GE_EMAIL }}
+          GE_SENHA: ${{ secrets.GE_SENHA }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          FORCAR: ${{ github.event_name == 'workflow_dispatch' && inputs.forcar }}
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with: { name: tela-do-erro, path: erro.png, if-no-files-found: ignore }
