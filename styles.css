@@ -566,7 +566,7 @@ button,.btn,a,input,select,textarea{-webkit-tap-highlight-color:transparent}
 .sh-wk.one .sh-a{border:1px solid #e3e5ec;border-radius:8px;padding:8px 10px;margin:0}
 .sheet.dark .sh-g.prox td.edge{background:#1E1D26}.sheet.dark .sh-g.prox td.we{background:#2a2716}.sheet.dark .sh-g.prox th.edge{background:#3A3948}
 .sheet.dark .sh-wk.one .sh-a{border-color:#3A3948;background:#25242F}
-.sh-g.prox{width:100%}
+
 /* filtro suspenso — padrão novo (título, ordenar, buscar, contagem, Todos/Nenhum/Aplicar) */
 .ms-p{min-width:280px;max-width:380px;padding:12px;border-radius:14px}
 .ms-t{display:flex;align-items:baseline;gap:12px;margin:2px 4px 10px}
@@ -590,3 +590,36 @@ button,.btn,a,input,select,textarea{-webkit-tap-highlight-color:transparent}
 .ms-f .btn{min-width:96px;justify-content:center}
 .ms-h,.ms-o .so{display:none!important}
 @media (max-width:760px){.ms-p{position:fixed;left:8px!important;right:8px!important;top:auto;bottom:calc(72px + env(safe-area-inset-bottom));max-width:none;min-width:0;max-height:70dvh;display:flex;flex-direction:column;z-index:96}.ms-list{max-height:none;flex:1}}
+
+/* relatório da semana (v18): colunas compactas, fonte maior, faixa das equipes em degradê */
+.sheet.prox{width:max-content;min-width:0;font-size:14px;padding:26px 28px}
+.sheet.prox .sh-hd h3{font-size:22px}
+.sheet.prox .sh-m{font-size:13px}
+.sh-g.prox{width:auto;font-size:13.5px}
+.sh-g.prox th,.sh-g.prox td{min-width:0;width:118px;height:40px;padding:4px 6px}
+.sh-g.prox th{font-size:13px}.sh-g.prox th b{font-size:14px}.sh-g.prox th small{font-size:10.5px}
+.sh-g.prox .nm{width:auto;min-width:230px;max-width:280px;padding:4px 10px}
+.sh-g.prox td.nm b{font-size:14.5px}
+.sh-g.prox td.nm small{font-size:12.5px;margin-top:1px}
+.sh-g.prox .c{font-size:13px;padding:3px 8px;border-radius:5px}
+.sheet.prox .sh-k b{font-size:20px}.sheet.prox .sh-k span{font-size:12px}
+.sheet.prox .sh-lg{font-size:12.5px}
+.sheet.prox .sh-sec h4{font-size:15px}
+.sheet.prox .sh-a .an{font-size:11.5px}.sheet.prox .sh-a .pp{font-size:14px}.sheet.prox .sh-a .pp small,.sheet.prox .sh-a .pp em{font-size:12.5px}
+.sheet.prox .sh-t{font-size:13.5px}
+.sheet.prox .sh-wk.one{grid-template-columns:repeat(auto-fill,minmax(260px,1fr))}
+/* faixa da equipe: forte no nome, clareando para a direita */
+.sh-g tr.grp td{background:linear-gradient(90deg,#FFD919 0,#FFD919 22%,rgba(255,217,25,.45) 48%,rgba(255,217,25,.12) 78%,rgba(255,217,25,.04) 100%)!important;color:#2E2D39}
+.sh-g.prox tr.grp td{font-size:14px;padding:7px 10px;height:auto}
+.sheet.dark .sh-g tr.grp td{background:linear-gradient(90deg,#FFD919 0,#FFD919 18%,rgba(255,217,25,.32) 46%,rgba(255,217,25,.08) 78%,rgba(255,217,25,0) 100%)!important;color:#1E1D26}
+.btn.tg{background:#229ED9;color:#fff;border-color:#229ED9}.btn.tg:hover{filter:brightness(1.07)}
+/* folha com largura fixa e colunas de dia compactas */
+.sheet.prox{width:920px}
+.sh-g.prox{width:100%;table-layout:fixed}
+.sh-g.prox th.nm,.sh-g.prox td.nm{width:250px;min-width:0;max-width:none}
+.sh-g.prox th,.sh-g.prox td{width:auto}
+.sh-g.prox .c{white-space:nowrap}
+.sheet.prox .sh-res{grid-template-columns:repeat(5,1fr)}
+.sheet.prox .sh-res .sh-k b{font-size:17px}
+.sheet.prox .sh-wk.one{grid-template-columns:repeat(3,1fr)}
+.sh-tg{white-space:nowrap}

@@ -1,0 +1,45 @@
+// Envio manual para o Telegram (botão "Enviar no Telegram" da ferramenta).
+// A imagem é gerada no navegador; aqui só conferimos quem pediu e repassamos ao bot.
+// Variáveis na Vercel (Settings > Environment Variables): TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID.
+const SUPABASE_URL = process.env.SUPABASE_URL || 'https://aftspsywoeeolwkqylsc.supabase.co';
+const SUPABASE_ANON = process.env.SUPABASE_ANON_KEY || 'sb_publishable_AQCX6j20i093NAd0d-9Xbw_ozGupIL2';
+
+module.exports = async (req, res) => {
+  const fim = (c, j) => res.status(c).json(j);
+  if (req.method !== 'POST') return fim(405, { erro: 'use POST' });
+  const { TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID } = process.env;
+  if (!TELEGRAM_BOT_TOKEN || !TELEGRAM_CHAT_ID) return fim(500, { erro: 'Faltam TELEGRAM_BOT_TOKEN e TELEGRAM_CHAT_ID nas variáveis de ambiente da Vercel.' });
+
+  // quem está pedindo: precisa estar logado e ser administrador ou supervisor
+  const jwt = (req.headers.authorization || '').replace(/^Bearer\s+/i, '');
+  if (!jwt) return fim(401, { erro: 'faça login na ferramenta' });
+  const h = { apikey: SUPABASE_ANON, Authorization: `Bearer ${jwt}` };
+  const u = await fetch(`${SUPABASE_URL}/auth/v1/user`, { headers: h }).then(r => r.ok ? r.json() : null).catch(() => null);
+  if (!u || !u.id) return fim(401, { erro: 'sessão expirada — entre de novo na ferramenta' });
+  const p = await fetch(`${SUPABASE_URL}/rest/v1/profiles?id=eq.${u.id}&select=role,nome,email`, { headers: h }).then(r => r.json()).catch(() => []);
+  const perfil = Array.isArray(p) && p[0];
+  if (!perfil || !['admin', 'supervisor'].includes(perfil.role)) return fim(403, { erro: 'somente administrador ou supervisor pode enviar' });
+
+  const { imagem, texto, titulo, nome } = req.body || {};
+  if (!imagem || !/^data:image\/(png|jpeg);base64,/.test(imagem)) return fim(400, { erro: 'imagem ausente' });
+  const tipo = imagem.slice(5, imagem.indexOf(';'));
+  const buf = Buffer.from(imagem.split(',')[1], 'base64');
+  let chat = String(TELEGRAM_CHAT_ID);
+  const quem = perfil.nome || perfil.email || u.email;
+
+  const tg = async (metodo, montar) => {
+    let j = await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/${metodo}`, { method: 'POST', body: montar(chat) }).then(r => r.json());
+    if (!j.ok && j.parameters && j.parameters.migrate_to_chat_id) { chat = String(j.parameters.migrate_to_chat_id); j = await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/${metodo}`, { method: 'POST', body: montar(chat) }).then(r => r.json()); }
+    if (!j.ok) throw new Error(j.description); return j;
+  };
+  const legenda = `📅 ${titulo || 'Escala'} · Planta Interna SP\n🔄 Atualização enviada por ${quem}`;
+  try {
+    try {
+      await tg('sendPhoto', c => { const f = new FormData(); f.append('chat_id', c); f.append('caption', legenda); f.append('photo', new Blob([buf], { type: tipo }), nome || 'escala.png'); return f; });
+    } catch (e) {
+      await tg('sendDocument', c => { const f = new FormData(); f.append('chat_id', c); f.append('caption', legenda); f.append('document', new Blob([buf], { type: tipo }), nome || 'escala.png'); return f; });
+    }
+    if (texto) await tg('sendMessage', c => { const f = new FormData(); f.append('chat_id', c); f.append('text', String(texto).replace(/[*_]/g, '').slice(0, 4000)); return f; });
+    return fim(200, { ok: true, chat_mudou: chat !== String(TELEGRAM_CHAT_ID) ? chat : null });
+  } catch (e) { return fim(502, { erro: 'Telegram: ' + e.message }); }
+};
