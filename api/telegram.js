@@ -42,6 +42,10 @@ module.exports = async (req, res) => {
       await tg('sendDocument', c => { const f = new FormData(); f.append('chat_id', c); f.append('caption', legenda); f.append('document', new Blob([buf], { type: tipo }), nome || 'escala.png'); return f; });
     }
     if (texto) await tg('sendMessage', c => { const f = new FormData(); f.append('chat_id', c); f.append('text', String(texto).replace(/[*_]/g, '').slice(0, 4000)); return f; });
-    return fim(200, { ok: true, chat_mudou: chat !== String(TELEGRAM_CHAT_ID) ? chat : null });
+    const info = await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/getChat?chat_id=${encodeURIComponent(chat)}`).then(r => r.json()).catch(() => ({}));
+    const c = info.result || {};
+    const destino = c.title || [c.first_name, c.last_name].filter(Boolean).join(' ') || c.username || chat;
+    const bot = await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/getMe`).then(r => r.json()).catch(() => ({}));
+    return fim(200, { ok: true, destino, tipo: c.type || '', chat, bot: bot.result ? '@' + bot.result.username : '', chat_mudou: chat !== String(TELEGRAM_CHAT_ID) ? chat : null });
   } catch (e) { return fim(502, { erro: 'Telegram: ' + e.message }); }
 };

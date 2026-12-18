@@ -1498,7 +1498,7 @@ async function enviarTelegram(img,texto,titulo,nome){const{data:{session}}=await
   if(!r.ok||!j.ok)throw new Error(j.erro||('erro '+r.status));return j;}
 function confirmaTelegram(titulo,gerar){if(!podeTelegram())return deny();
   confirmBox('Enviar no Telegram agora?',`Vai enviar ao grupo da escala a imagem <b>${esc(titulo)}</b>, como atualização (aparece “enviada por” com o seu nome).`,'Enviar',async()=>{
-    try{toast('Gerando e enviando…');const g=await gerar();await enviarTelegram(g.img,g.texto,g.titulo,g.nome);toast('Enviado no Telegram ✔');}catch(e){toast('Não foi possível enviar: '+(e.message||e));}});}
+    try{toast('Gerando e enviando…');const g=await gerar();const r=await enviarTelegram(g.img,g.texto,g.titulo,g.nome);toast(`Enviado no Telegram ✔ para ${r.tipo==='private'?'a conversa privada com ':'o grupo '}“${r.destino||r.chat}”${r.bot?' pelo '+r.bot:''}`);}catch(e){toast('Não foi possível enviar: '+(e.message||e));}});}
 ACT.tgAgora=()=>confirmaTelegram(`Plantão ${diasLabel(proxJanela().b.dias)}`,async()=>{const r=await window.GE_bot({forcar:true,jpeg:true});return{img:r.png,texto:r.texto,titulo:r.titulo,nome:r.nome.replace('.png','.jpg')};});
 
 /* ================= login ================= */
