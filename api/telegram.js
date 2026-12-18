@@ -7,7 +7,9 @@ const SUPABASE_ANON = process.env.SUPABASE_ANON_KEY || 'sb_publishable_AQCX6j20i
 module.exports = async (req, res) => {
   const fim = (c, j) => res.status(c).json(j);
   if (req.method !== 'POST') return fim(405, { erro: 'use POST' });
-  const { TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID } = process.env;
+  // tolera erros comuns ao colar: espaços, quebra de linha, aspas, prefixo "bot" ou o link inteiro
+  const TELEGRAM_BOT_TOKEN = String(process.env.TELEGRAM_BOT_TOKEN || '').trim().replace(/^["']|["']$/g, '').replace(/^.*\/bot/, '').replace(/^bot(?=\d)/, '').replace(/\s+/g, '');
+  const TELEGRAM_CHAT_ID = String(process.env.TELEGRAM_CHAT_ID || '').trim().replace(/^["']|["']$/g, '').replace(/\s+/g, '');
   if (!TELEGRAM_BOT_TOKEN || !TELEGRAM_CHAT_ID) return fim(500, { erro: 'Faltam TELEGRAM_BOT_TOKEN e TELEGRAM_CHAT_ID nas variáveis de ambiente da Vercel.' });
 
   // quem está pedindo: precisa estar logado e ser administrador ou supervisor
@@ -30,7 +32,7 @@ module.exports = async (req, res) => {
   const tg = async (metodo, montar) => {
     let j = await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/${metodo}`, { method: 'POST', body: montar(chat) }).then(r => r.json());
     if (!j.ok && j.parameters && j.parameters.migrate_to_chat_id) { chat = String(j.parameters.migrate_to_chat_id); j = await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/${metodo}`, { method: 'POST', body: montar(chat) }).then(r => r.json()); }
-    if (!j.ok) throw new Error(j.description); return j;
+    if (!j.ok) throw new Error(j.error_code === 404 ? 'token do bot inválido — confira a variável TELEGRAM_BOT_TOKEN na Vercel (só o token, ex.: 123456789:AAH...)' : j.error_code === 401 ? 'token do bot recusado (foi trocado no BotFather?)' : j.description); return j;
   };
   const legenda = `📅 ${titulo || 'Escala'} · Planta Interna SP\n🔄 Atualização enviada por ${quem}`;
   try {
