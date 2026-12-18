@@ -10,6 +10,12 @@ module.exports = async (req, res) => {
   // tolera erros comuns ao colar: espaços, quebra de linha, aspas, prefixo "bot" ou o link inteiro
   const TELEGRAM_BOT_TOKEN = String(process.env.TELEGRAM_BOT_TOKEN || '').trim().replace(/^["']|["']$/g, '').replace(/^.*\/bot/, '').replace(/^bot(?=\d)/, '').replace(/\s+/g, '');
   const TELEGRAM_CHAT_ID = String(process.env.TELEGRAM_CHAT_ID || '').trim().replace(/^["']|["']$/g, '').replace(/\s+/g, '');
+  if (TELEGRAM_BOT_TOKEN && !/^\d{6,}:[\w-]{30,}$/.test(TELEGRAM_BOT_TOKEN)) {
+    const dica = /^-?\d+$/.test(TELEGRAM_BOT_TOKEN) ? 'o valor parece ser o número do grupo, não o token (as duas variáveis podem estar trocadas)'
+      : !TELEGRAM_BOT_TOKEN.includes(':') ? 'falta o “:” — o token tem o formato 123456789:AAH… (número, dois-pontos, ~35 letras)'
+      : `o valor tem ${TELEGRAM_BOT_TOKEN.length} caracteres; o token costuma ter 45 a 47 — parece cortado ou com algo a mais`;
+    return fim(500, { erro: `TELEGRAM_BOT_TOKEN na Vercel não está no formato de token: ${dica}.` });
+  }
   if (!TELEGRAM_BOT_TOKEN || !TELEGRAM_CHAT_ID) return fim(500, { erro: 'Faltam TELEGRAM_BOT_TOKEN e TELEGRAM_CHAT_ID nas variáveis de ambiente da Vercel.' });
 
   // quem está pedindo: precisa estar logado e ser administrador ou supervisor
