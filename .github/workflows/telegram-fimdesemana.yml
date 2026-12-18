@@ -1,7 +1,8 @@
 name: Telegram - plantão do fim de semana
 on:
   schedule:
-    - cron: '0 20 * * 1-5'   # 17:00 de Brasília, segunda a sexta (o robô só envia no último dia útil antes do fim de semana)
+    - cron: '0 20 * * 1-5'   # 17:00 de Brasília — envia no penúltimo dia útil antes do plantão (quinta; quarta se a sexta for feriado)
+    - cron: '0 9 * * 1-5'    # 06:00 de Brasília — envia no último dia útil antes do plantão (sexta; quinta se a sexta for feriado)
   workflow_dispatch:
     inputs:
       forcar:
@@ -25,6 +26,7 @@ jobs:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           FORCAR: ${{ github.event_name == 'workflow_dispatch' && inputs.forcar }}
+          MODO: ${{ github.event.schedule == '0 9 * * 1-5' && 'dia' || 'vespera' }}
       - if: failure()
         uses: actions/upload-artifact@v4
         with: { name: tela-do-erro, path: erro.png, if-no-files-found: ignore }

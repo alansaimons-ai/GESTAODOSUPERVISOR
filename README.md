@@ -23,7 +23,7 @@ Todas as alterações ficam em `audit_log` (quem, quando, valor anterior e novo)
 
 ## Envio automático no Telegram
 
-Todo último dia útil antes do fim de semana (sexta, ou quinta quando a sexta é feriado), às 17h de Brasília, um robô no GitHub Actions entra na ferramenta, gera a imagem **Próximo fim de semana** e envia ao grupo do Telegram (foto + texto opcional).
+Duas vezes por plantão — às 17h do penúltimo dia útil antes do fim de semana (quinta; quarta se a sexta for feriado) e às 06h do último dia útil (sexta; quinta se a sexta for feriado) — um robô no GitHub Actions entra na ferramenta, gera a imagem **Próximo fim de semana** e envia ao grupo do Telegram (foto + texto opcional).
 
 Arquivos: `.github/workflows/telegram-fimdesemana.yml` (agenda) e `automacao/telegram-fimdesemana.mjs` (robô).
 Opções (ligar/desligar, áreas, telefones, férias, texto, fundo escuro): **Configurações → Envio automático no Telegram** (admin).

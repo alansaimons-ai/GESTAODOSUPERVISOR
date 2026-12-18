@@ -4,7 +4,7 @@
 // FORCAR=1 envia mesmo fora do dia (para teste).
 import { chromium } from 'playwright';
 
-const { GE_URL, GE_EMAIL, GE_SENHA, TELEGRAM_BOT_TOKEN, FORCAR } = process.env;
+const { GE_URL, GE_EMAIL, GE_SENHA, TELEGRAM_BOT_TOKEN, FORCAR, MODO } = process.env; // MODO: vespera (17h) | dia (06h)
 let { TELEGRAM_CHAT_ID } = process.env;
 for (const [k, v] of Object.entries({ GE_URL, GE_EMAIL, GE_SENHA, TELEGRAM_BOT_TOKEN }))
   if (!v) { console.error(`Falta o segredo ${k} no GitHub (Settings > Secrets and variables > Actions).`); process.exit(1); }
@@ -52,11 +52,11 @@ try {
   }
   await page.waitForFunction(() => typeof window.GE_bot === 'function' && document.querySelector('header.site'), null, { timeout: 60000 });
   await page.waitForTimeout(1500);
-  const r = await page.evaluate(o => window.GE_bot(o), { forcar: FORCAR === '1' || FORCAR === 'true' });
+  const r = await page.evaluate(o => window.GE_bot(o), { forcar: FORCAR === '1' || FORCAR === 'true', modo: MODO === 'dia' ? 'dia' : 'vespera' });
   if (!r.enviar) { console.log('Nada a enviar:', r.motivo); process.exit(0); }
   const png = Buffer.from(r.png.split(',')[1], 'base64');
   // foto (aparece na conversa) + documento em alta resolução quando a imagem é muito alta
-  const f = new FormData(); f.append('chat_id', TELEGRAM_CHAT_ID); f.append('caption', `📅 ${r.titulo} · Planta Interna SP`);
+  const f = new FormData(); f.append('chat_id', TELEGRAM_CHAT_ID); f.append('caption', `📅 ${r.titulo} · Planta Interna SP${MODO === 'dia' ? '\n☀️ Bom dia! Escala do plantão deste fim de semana' : '\n📌 Escala do próximo plantão — confira suas folgas'}`);
   f.append('photo', new Blob([png], { type: 'image/png' }), r.nome);
   let erroImg = null;
   try { await tg('sendPhoto', f); }

@@ -1463,7 +1463,8 @@ const TG_DEF={ativo:false,fone:true,escuro:false,ferias:true,texto:true,aids:[]}
 const tgCfg=()=>Object.assign({},TG_DEF,state.config.telegram||{});
 window.GE_bot=async function(o={}){const cfg=tgCfg();const J=proxJanela(),hoje=todayS();
   if(!o.forcar&&!cfg.ativo)return{enviar:false,motivo:'envio automático desligado em Configurações'};
-  if(!o.forcar&&J.ini!==hoje)return{enviar:false,motivo:`hoje (${fmt(hoje)}) não é o último dia útil antes do plantão — o envio será em ${fmt(J.ini)}`};
+  const vesp=prevWork(J.ini),alvo=o.modo==='dia'?J.ini:vesp;
+  if(!o.forcar&&alvo!==hoje)return{enviar:false,motivo:`hoje (${fmt(hoje)}) não é dia de envio ${o.modo==='dia'?'das 06h':'das 17h'} — próximo: ${fmt(alvo)}`};
   const bak={...SHARE};Object.assign(SHARE,{tipo:'prox',fone:cfg.fone,ferias:cfg.ferias,resumo:true,escuro:cfg.escuro,aids:(cfg.aids||[]).filter(id=>area(id)),filtro:[],ym:J.ini.slice(0,7)});
   const box=document.createElement('div');box.style.cssText='position:absolute;left:-30000px;top:0;';box.innerHTML=shareHtml();document.body.appendChild(box);
   try{await loadScript('https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js');const el=box.querySelector('#shareSheet');
@@ -1472,7 +1473,7 @@ window.GE_bot=async function(o={}){const cfg=tgCfg();const J=proxJanela(),hoje=t
   finally{box.remove();Object.assign(SHARE,bak);}};
 function telegramCard(){const c=tgCfg(),J=proxJanela(),dis=isAdmin()?'':'disabled';
   return `<div class="card"><h3>Envio automático no Telegram ${c.ativo?'<span class="badge b-ok">ligado</span>':'<span class="badge">desligado</span>'}</h3>
-  <p class="hint" style="margin-top:0">Todo último dia útil antes do fim de semana (sexta, ou quinta quando a sexta é feriado), às 17h, o robô envia ao grupo do Telegram a imagem <b>Próximo fim de semana</b>. Próximo envio: <b>${DSEM[dow(J.ini)]} ${fmt(J.ini)}</b>, plantão ${diasLabel(J.b.dias)}.</p>
+  <p class="hint" style="margin-top:0">O robô envia ao grupo do Telegram a imagem <b>Próximo fim de semana</b> duas vezes por plantão: <b>às 17h do penúltimo dia útil</b> (quinta; quarta quando a sexta é feriado), para quem folga antes do plantão, e <b>às 06h do último dia útil</b> (sexta; quinta quando a sexta é feriado). Próximos envios: <b>${DSEM[dow(prevWork(J.ini))]} ${fmt(prevWork(J.ini))} às 17h</b> e <b>${DSEM[dow(J.ini)]} ${fmt(J.ini)} às 06h</b> — plantão ${diasLabel(J.b.dias)}.</p>
   <div class="fg" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr))">
     <label class="chk"><input type="checkbox" data-chg="tgSet" data-k="ativo" ${c.ativo?'checked':''} ${dis}> Envio automático ligado</label>
     <label class="chk"><input type="checkbox" data-chg="tgSet" data-k="fone" ${c.fone?'checked':''} ${dis}> Mostrar telefones</label>
