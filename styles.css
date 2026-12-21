@@ -623,3 +623,11 @@ button,.btn,a,input,select,textarea{-webkit-tap-highlight-color:transparent}
 .sheet.prox .sh-res .sh-k b{font-size:17px}
 .sheet.prox .sh-wk.one{grid-template-columns:repeat(3,1fr)}
 .sh-tg{white-space:nowrap}
+/* horário especial do dia */
+td.cd.hx{position:relative;box-shadow:inset 0 0 0 2px #22A7E0}
+td.cd .hxi{position:absolute;right:1px;bottom:0;font-style:normal;font-size:8.5px;font-weight:800;color:#0b6fa0;line-height:1;background:rgba(34,167,224,.14);padding:1px 2px;border-radius:3px}
+[data-theme=dark] td.cd .hxi{color:#7fd3ff}
+.hxbox{border-left:3px solid #22A7E0}
+.c.hxc{background:#d9f1fb;color:#0b5e86;margin-left:3px;white-space:nowrap}
+.sheet.dark .c.hxc{background:#123f55;color:#9fe0ff}
+.sh-g.prox td .c+.c{margin-left:4px}
