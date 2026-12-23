@@ -1006,7 +1006,10 @@ function rHist(){return ui.hv==='consumo'?rHistConsumo():ui.hv==='he'?rHistHE():
 /* ---------- metas de sobreaviso ---------- */
 const META_DEF=[{desde:'2000-01',valor:2300},{desde:'2026-09',valor:2000}];
 const metas=()=>{const m=state.config.metasSobreaviso;return (Array.isArray(m)&&m.length?m:META_DEF).slice().sort((a,b)=>cmp(a.desde,b.desde));};
-const metaOf=ym=>{const pp=state.config.metaPontual&&+state.config.metaPontual[ym];if(pp>0)return pp;let v=null;metas().forEach(x=>{if(x.desde<=ym)v=+x.valor;});return v;};
+// meta mensal: meta pontual do mês > meta anual / 12 (quando a meta do ano está definida) > meta mensal das Configurações
+const metaCfgOf=ym=>{let v=null;metas().forEach(x=>{if(x.desde<=ym)v=+x.valor;});return v;};
+const metaAnualMes=ym=>{const a=+((state.config.metaAnual||{})[ym.slice(0,4)])||0;return a>0?Math.round(a/12):null;};
+const metaOf=ym=>{const pp=state.config.metaPontual&&+state.config.metaPontual[ym];if(pp>0)return pp;return metaAnualMes(ym)??metaCfgOf(ym);};
 function monthProfile(ym){const ds=monthDays(ym);const sat=ds.filter(d=>dow(d)===6).length,sun=ds.filter(d=>dow(d)===0).length;const hol=ds.filter(d=>isHol(d)&&!isWE(d));return{sat,sun,fds:Math.max(sat,sun),hol};}
 function monthNotes(ym){const p=monthProfile(ym),r=[];if(p.fds>=5)r.push(`${p.fds} fins de semana`);if(p.hol.length)r.push(`${p.hol.length} feriado${p.hol.length>1?'s':''} em dia útil (${p.hol.map(d=>`${fmtS(d)} ${holName(d)}`).join(', ')})`);return r;}
 function saMonth(ym,cs){let t=0,we=0,nt=0,j3=0,ac=0,fds=0;const m=state.escala[ym];
@@ -1688,7 +1691,7 @@ function xAbaLancFerias(wb,anos){
   if(!cdAll.list.length)xCel(wc.getCell(3,1),{v:'Sem conflitos.',i:true,h:'left',borda:false});}
 
 /* ================= meta pontual do mês + plano de redução (v24) ================= */
-const metaBaseOf=ym=>{let v=null;metas().forEach(x=>{if(x.desde<=ym)v=+x.valor;});return v;};
+const metaBaseOf=ym=>metaAnualMes(ym)??metaCfgOf(ym);
 const metaPontualOf=ym=>{const p=(state.config.metaPontual||{})[ym];return p>0?+p:null;};
 const RED_CAT={
   infraCap:{l:'Infra Capital',risco:5,minFds:12,minNoite:3,nota:'Maior risco para a planta: maior concentração de estações GCN. 12h cobre só meio período do dia, e cortar a noite deixa a madrugada sem pronto atendimento.'},
@@ -1800,7 +1803,7 @@ ACT.redCfg=el=>{if(!isAdmin())return deny();const X=Object.assign({},state.confi
   if(el.dataset.k==='cat'){o.cat=el.value;delete o.risco;delete o.minFds;delete o.minNoite;}else o[el.dataset.k]=el.value===''?null:+el.value;X[el.dataset.a]=o;state.config.reducaoAreas=X;touch();render();toast('Perfil de redução atualizado');};
 
 /* ================= meta anual e saldo do ano (v25) ================= */
-function anoInfo(y){const ms=[...Array(12)].map((_,i)=>`${y}-${pad(i+1)}`);const base=sum(ms.map(m=>metaBaseOf(m)||0));
+function anoInfo(y){const ms=[...Array(12)].map((_,i)=>`${y}-${pad(i+1)}`);const base=sum(ms.map(m=>metaCfgOf(m)||0));
   const def=+((state.config.metaAnual||{})[y])||0;const anual=def||base;let acum=0;
   const rows=ms.map((ym,i)=>{const s=saMonth(ym,state.colaboradores);const real=s.t>0;const meta=metaOf(ym)||0;const antes=anual-acum;const ritmo=Math.round(antes/(12-i));const uso=real?s.t:meta;acum+=uso;
     return {ym,meta,pontual:!!metaPontualOf(ym),uso,real,antes,ritmo,saldo:anual-acum};});
@@ -1813,8 +1816,8 @@ ACT.anoVer=el=>abrirVisaoAno(+el.dataset.v||+ui.ym.slice(0,4));
 function abrirVisaoAno(y){openModal({wide:true,render(){const A=anoInfo(y);const can=isAdmin();
   return `${mHead(`Meta anual de sobreaviso · ${y}`)}<div class="mb">
    <div class="bar" style="margin:0 0 10px"><button class="btn sm gh" data-act="ay" data-v="${y-1}">‹ ${y-1}</button><b style="font-size:16px">${y}</b><button class="btn sm gh" data-act="ay" data-v="${y+1}">${y+1} ›</button><span class="sp"></span>
-    <label class="small">Meta anual (h) <input type="number" id="ma_v" min="0" step="100" value="${A.definida?A.anual:''}" placeholder="${A.base}" style="width:110px" ${can?'':'disabled'}></label>${can?`<button class="btn sm pri" data-act="maOk">Salvar</button>${A.definida?'<button class="btn sm gh" data-act="maDel">Usar soma das metas</button>':''}`:''}</div>
-   <p class="hint" style="margin-top:0">${A.definida?`Meta anual definida: <b>${fmtN(A.anual)} h</b>.`:`Sem meta anual definida: usando a soma das metas mensais (<b>${fmtN(A.base)} h</b>).`} Cada mês desconta do saldo o que a escala consome; meses sem escala descontam a meta do mês. O <b>ritmo</b> é quanto cada mês pode usar, em média, para o ano fechar no saldo.</p>
+    <label class="small">Meta anual (h) <input type="number" id="ma_v" min="0" step="100" value="${A.definida?A.anual:''}" placeholder="${A.base}" style="width:110px" ${can?'':'disabled'}></label>${can?`<button class="btn sm pri" data-act="maOk">Salvar</button>${A.definida?'<button class="btn sm gh" data-act="maDel">Remover meta anual</button>':''}`:''}</div>
+   <p class="hint" style="margin-top:0">${A.definida?`Meta anual definida: <b>${fmtN(A.anual)} h</b> → meta de <b>${fmtN(Math.round(A.anual/12))} h</b> em cada mês de ${y} (meses com meta pontual mantêm a pontual).`:`Sem meta anual definida: usando a soma das metas mensais das Configurações (<b>${fmtN(A.base)} h</b>). Ao salvar uma meta anual, ela é dividida igualmente pelos 12 meses.`} Cada mês desconta do saldo o que a escala consome; meses sem escala descontam a meta do mês. O <b>ritmo</b> é quanto cada mês pode usar, em média, para o ano fechar no saldo.</p>
    <div class="tw"><table class="t"><thead><tr><th>Mês</th><th>Meta do mês</th><th>Saldo antes</th><th>Ritmo disponível</th><th>Consumo</th><th>vs ritmo</th><th>Saldo do ano depois</th></tr></thead><tbody>
    ${A.rows.map(r=>{const d=r.uso-r.ritmo;return `<tr class="${r.ym===ui.ym?'sel':''}"><td><b>${MESES[+r.ym.slice(5)-1]}</b></td><td>${r.meta?fmtN(r.meta)+' h':'—'}${r.pontual?' <span class="badge b-wa">pontual</span>':''}</td><td>${fmtN(r.antes)} h</td><td>${fmtN(r.ritmo)} h</td>
      <td><b>${fmtN(r.uso)} h</b> <span class="small muted">${r.real?'escala':'pela meta'}</span></td><td class="${d>0?'neg':'pos'}">${d>0?'+':''}${fmtN(d)} h</td><td><b class="${r.saldo<0?'neg':''}">${fmtN(r.saldo)} h</b></td></tr>`;}).join('')}
@@ -1822,8 +1825,8 @@ function abrirVisaoAno(y){openModal({wide:true,render(){const A=anoInfo(y);const
    <div class="mf"><span class="sp"></span><button class="btn" data-act="close">Fechar</button></div>`;},
   act(a,el){if(a==='close')return closeModal();if(a==='ay'){y=+el.dataset.v;return drawModal();}if(!isAdmin())return deny();
     const X=Object.assign({},state.config.metaAnual||{});
-    if(a==='maDel'){delete X[y];state.config.metaAnual=X;touch();render();drawModal();return toast('Meta anual = soma das metas mensais');}
-    if(a==='maOk'){const v=Math.round(+val('ma_v'));if(!(v>0))return toast('Informe a meta anual em horas');X[y]=v;state.config.metaAnual=X;touch();render();drawModal();toast(`Meta anual de ${y}: ${fmtN(v)} h`);}}});}
+    if(a==='maDel'){delete X[y];state.config.metaAnual=X;touch();render();drawModal();return toast('Meta anual removida · meses voltam à meta mensal das Configurações');}
+    if(a==='maOk'){const v=Math.round(+val('ma_v'));if(!(v>0))return toast('Informe a meta anual em horas');X[y]=v;state.config.metaAnual=X;touch();render();drawModal();toast(`Meta anual de ${y}: ${fmtN(v)} h · ${fmtN(Math.round(v/12))} h por mês em todos os meses`);}}});}
 // perfil leitura: bloqueia também as ações gerenciais (não só os botões)
 ['bkEsc','rPlano','rMetaP','anoVer','copyTsv','rDesf'].forEach(k=>{const f=ACT[k];if(f)ACT[k]=(el,e)=>GER()?f(el,e):deny();});
 
