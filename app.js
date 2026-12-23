@@ -1143,7 +1143,7 @@ function openShare(tipo,o={}){SHARE.tipo=tipo;if(SHARE.escuro===null)SHARE.escur
   async act(a,el){if(a==='close')return closeModal();if(a==='tipo'){SHARE.tipo=el.dataset.v;return drawModal();}if(a==='fundo'){SHARE.escuro=el.dataset.v==='escuro';return drawModal();}if(a==='escopo'){SHARE.aids=el.dataset.v==='filtro'?SHARE.filtro.slice():[];return drawModal();}
     if(a==='fmt'){EXP.fmt=el.dataset.v;return drawModal();}
     if(a==='tgShare'){const tit=SHARE.tipo==='prox'?`Plantão ${diasLabel(proxJanela().b.dias)}`:`Escala de plantão · ${ymLabel(SHARE.ym)}`;if(!podeTelegram())return deny();el.disabled=true;toast('Preparando a imagem…');let dados;try{const cv=await sheetCanvas();dados={img:cv.toDataURL('image/jpeg',.9),texto:SHARE.tipo==='prox'?proxText():'',titulo:tit,nome:`escala-${SHARE.tipo}-${todayS()}.jpg`};}catch(e){el.disabled=false;return toast('Não foi possível gerar a imagem: '+(e.message||e));}return confirmaTelegram(tit,async()=>dados);}
-    if(a==='exp'){const src=fonteCanvas(sheetCanvas);Object.assign(src,{nome:SHARE.tipo==='prox'?`plantao-${proxJanela().b.dias[0]}`:`escala-${SHARE.tipo==='full'?'completa':'fins-de-semana'}-${SHARE.ym}`,titulo:SHARE.tipo==='prox'?`Plantão ${diasLabel(proxJanela().b.dias)}`:`Escala de plantão · ${ymLabel(SHARE.ym)}`,xlsx:GER()?()=>escalaXlsx(SHARE.ym):null,text:shareText,
+    if(a==='exp'){const src=fonteCanvas(sheetCanvas);Object.assign(src,{nome:SHARE.tipo==='prox'?`plantao-${proxJanela().b.dias[0]}`:`escala-${SHARE.tipo==='full'?'completa':'fins-de-semana'}-${SHARE.ym}`,titulo:SHARE.tipo==='prox'?`Plantão ${diasLabel(proxJanela().b.dias)}`:`Escala de plantão · ${ymLabel(SHARE.ym)}`,xlsx:GER()?()=>escalaXlsxFmt(SHARE.ym):null,text:shareText,
       print:()=>{document.body.classList.add('printing',SHARE.tipo==='full'?'pr-land':'pr-port');const off=()=>{document.body.classList.remove('printing','pr-land','pr-port');window.removeEventListener('afterprint',off);};window.addEventListener('afterprint',off);setTimeout(()=>{window.print();setTimeout(off,1500);},50);}});return exportar(el.dataset.v,src,el);}}});}
 function shareResumo(ym,aList){const cs=state.colaboradores.filter(c=>aList.some(a=>a.id===c.areaId));const s=saMonth(ym,cs),meta=SHARE.aids.length?null:metaOf(ym);
   let need=0,fill=0;aList.forEach(a=>{blocksAll(ym).forEach(b=>{const p=blockPeople(a.id,b);if(!b.iso){need+=a.j3Vagas;fill+=Math.min(a.j3Vagas,p.J3.length);}need+=a.saVagas;fill+=Math.min(a.saVagas,p.SA.length);});});
@@ -1430,7 +1430,7 @@ function expBar(avail,hint){if(!avail.includes(EXP.fmt))EXP.fmt=avail[0];const f
 async function canvasPara(fmt,cvFn){const cv=await cvFn();return cv;}
 async function blobDe(fmt,src){
   if(fmt==='txt')return new Blob([src.text()],{type:'text/plain;charset=utf-8'});
-  if(fmt==='xlsx'){await loadScript(XLSX_URL);const wb=src.xlsx();return new Blob([XLSX.write(wb,{bookType:'xlsx',type:'array'})],{type:FMT.xlsx[1]});}
+  if(fmt==='xlsx'){const r=await src.xlsx();if(r&&r.xlsx&&r.xlsx.writeBuffer){const buf=await r.xlsx.writeBuffer();return new Blob([buf],{type:FMT.xlsx[1]});}await loadScript(XLSX_URL);const wb=r;return new Blob([XLSX.write(wb,{bookType:'xlsx',type:'array'})],{type:FMT.xlsx[1]});}
   const cv=await src.canvas();
   if(fmt==='png'||fmt==='jpg')return await new Promise(r=>cv.toBlob(r,FMT[fmt][1],.92));
   if(fmt==='pdf'){await loadScript(JSPDF_URL);const{jsPDF}=window.jspdf;const w=cv.width/2,h=cv.height/2;const pdf=new jsPDF({orientation:w>h?'l':'p',unit:'pt',format:[w,h],compress:true});pdf.addImage(cv.toDataURL('image/jpeg',.92),'JPEG',0,0,w,h);return pdf.output('blob');}}
@@ -1469,7 +1469,7 @@ async function shareTela(titulo,extra={}){toast('Gerando a imagem…');let cv;tr
   openModal({wide:true,cls:'share',render:()=>`${mHead(titulo)}<div class="mb"><div class="share-prev"><img src="${url}" style="max-width:100%;display:block;margin:0 auto;border-radius:8px"></div></div><div class="mf">${expBar(avail,EXP.fmt==='xlsx'?'planilha com os dados do filtro atual':`imagem da tela como está agora (${fmt(todayS())})`)}</div>`,
     async act(a,el){if(a==='close')return closeModal();if(a==='fmt'){EXP.fmt=el.dataset.v;return drawModal();}if(a==='exp')return exportar(el.dataset.v,src,el);}});}
 ACT.shareRes=()=>{const v=ui.hv,map={escala:['copyHist','Histórico · escala e rodízio'],consumo:['copyCons','Histórico · consumo de horas x meta'],he:['copyHE','Histórico · horas extras']}[v];
-  shareTela(`Compartilhar resultado — ${map[1]}`,{nome:`historico-${v}-${todayS()}`,xlsx:()=>tsvXlsx(tsvDe(map[0]),map[1].replace('Histórico · ','')),text:()=>tsvDe(map[0])});};
+  shareTela(`Compartilhar resultado — ${map[1]}`,{nome:`historico-${v}-${todayS()}`,xlsx:()=>tsvXlsxFmt(tsvDe(map[0]),map[1].replace('Histórico · ','')),text:()=>tsvDe(map[0])});};
 
 
 /* =====================================================================
@@ -1826,3 +1826,38 @@ function abrirVisaoAno(y){openModal({wide:true,render(){const A=anoInfo(y);const
     if(a==='maOk'){const v=Math.round(+val('ma_v'));if(!(v>0))return toast('Informe a meta anual em horas');X[y]=v;state.config.metaAnual=X;touch();render();drawModal();toast(`Meta anual de ${y}: ${fmtN(v)} h`);}}});}
 // perfil leitura: bloqueia também as ações gerenciais (não só os botões)
 ['bkEsc','rPlano','rMetaP','anoVer','copyTsv','rDesf'].forEach(k=>{const f=ACT[k];if(f)ACT[k]=(el,e)=>GER()?f(el,e):deny();});
+
+/* ================= Excel do compartilhar com a formatação da ferramenta (v27) ================= */
+function xTabela(ws,titulo,H,rows,o={}){const n=H.length;ws.views=[{state:'frozen',ySplit:2,showGridLines:false}];
+  ws.columns=H.map((h,i)=>({width:(o.w&&o.w[i])||Math.min(46,Math.max(9,String(h).length+3,...rows.slice(0,80).map(r=>String(r[i]??'').length+2)))}));
+  ws.mergeCells(1,1,1,Math.max(1,n));xCel(ws.getCell(1,1),{v:titulo,b:true,size:14,h:'left',borda:false});ws.getRow(1).height=26;
+  H.forEach((t,i)=>xCel(ws.getCell(2,i+1),{v:t,b:true,bg:XC.grafite,color:XC.amarelo,wrap:true,h:i===0?'left':'center',indent:i===0?1:0}));ws.getRow(2).height=30;
+  const nums=H.map((_,i)=>rows.length&&rows.every(r=>r[i]===''||r[i]==null||typeof r[i]==='number'));
+  const mx=H.map((_,i)=>nums[i]?Math.max(1,...rows.map(r=>+r[i]||0)):1);
+  let r=3,z=0,grupo=null;rows.forEach(v=>{
+    if(o.grupoCol!=null&&v[o.grupoCol]!==grupo){grupo=v[o.grupoCol];ws.mergeCells(r,1,r,n);const g=ws.getCell(r,1);xCel(g,{v:grupo,b:true,size:11,h:'left',indent:1});g.fill=xGrad();ws.getRow(r).height=18;r++;z=0;}
+    const zb=z++%2?'FFF7F7FA':XC.branco;
+    v.forEach((x,i)=>{const c=ws.getCell(r,i+1);const isN=typeof x==='number';let bg=zb,fc=XC.grafite,b=i===0;
+      if(o.heat&&isN&&o.heat(i)&&x){const t=Math.min(1,x/mx[i]);const mix=(a,bb)=>Math.round(a+(bb-a)*(.15+.75*t));bg='FF'+[mix(255,255),mix(255,217),mix(255,25)].map(q=>q.toString(16).padStart(2,'0')).join('').toUpperCase();b=true;}
+      if(o.cor){const k=o.cor(i,x,v);if(k){bg=k[0];fc=k[1];b=true;}}
+      xCel(c,{v:x===''?null:x,b,bg,color:fc,h:i===0||(!isN&&String(x).length>18)?'left':'center',indent:i===0?1:0});if(isN&&o.fmt&&o.fmt[i])c.numFmt=o.fmt[i];});
+    r++;});
+  if(o.total){const T=ws.getRow(r);xCel(T.getCell(1),{v:'Total',b:true,bg:XC.grafite,color:XC.branco,h:'left',indent:1});for(let i=1;i<n;i++){const s=nums[i]&&o.total(i)?sum(rows.map(x=>+x[i]||0)):null;xCel(T.getCell(i+1),{v:s,b:true,bg:s!=null?XC.amarelo:XC.grafite,color:XC.grafite});}r++;}
+  if(rows.length)ws.autoFilter={from:{row:2,column:1},to:{row:2,column:n}};return r;}
+// tabela de "Copiar para Excel" do Histórico → planilha formatada
+async function tsvXlsxFmt(tsv,aba){const wb=await xLivro();const A=tsv.split('\n').filter(l=>l.length).map(l=>l.split('\t').map(v=>{const t=v.trim();if(/^-?\d+([.,]\d+)?%?$/.test(t)&&!/%$/.test(t))return +t.replace(',','.');return t;}));
+  const H=A[0]||[],R=A.slice(1);const ws=wb.addWorksheet(aba.slice(0,31).replace(/[\\/*?:[\]]/g,'-'));const ih=H.findIndex(h=>/uso/i.test(h)),ia=H.findIndex(h=>/^área$/i.test(h));
+  const ehMes=i=>/^[A-Z][a-z]{2}\/\d{2}$/.test(H[i]||'');
+  xTabela(ws,`${aba} · Planta Interna SP · ${fmt(todayS())}`,H,R,{grupoCol:ia>=0?ia:null,heat:i=>ehMes(i)||/sobreaviso|horas|j3/i.test(H[i]||''),
+    cor:(i,x)=>{if(i===ih){const p=parseFloat(String(x).replace(',','.'));if(p>100)return ['FFFDE2E2','FFB42318'];if(p>=90)return ['FFFFF1D6','FF8A5300'];if(p>0)return ['FFE3F6E7','FF1E6B3A'];}if(/^sim$/i.test(String(x)))return ['FFFFF1D6','FF8A5300'];return null;},
+    total:i=>ehMes(i)||/\(h\)|horas/i.test(H[i]||'')});
+  return wb;}
+// escala do compartilhar → mesmo modelo formatado do backup + férias do mês + plantonistas
+async function escalaXlsxFmt(ym){const wb=await xLivro();xAbaEscala(wb,ym);
+  const fs=feriasDoMes(ym,null);const wf=wb.addWorksheet('Férias do mês');
+  xTabela(wf,`Férias · ${ymLabel(ym)}`,['Colaborador','Área / função','Início','Fim','Dias','Retorno'],fs.map(x=>[x.c.nome,x.c.funcao!=='tecnico'?FUNC[x.c.funcao]:area(x.c.areaId)?.nome||'',fmt(x.ini),fmt(x.fim),x.f.dias,fmt(nextWork(x.fim))]),{w:[34,34,12,12,7,12],cor:(i)=>i===2||i===3?['FFF1EAFF','FF2E1D5C']:null});
+  const B=[];blocksAll(ym).filter(b=>b.dias.some(d=>d.slice(0,7)===ym)).forEach(b=>areasSorted().forEach(a=>{const p=blockPeople(a.id,b);p.J3.forEach(c=>B.push([diasLabel(b.dias),areaShort(a.nome),'J3 08h–17h',c.nome,'',null,c.telefone||'']));p.SA.forEach(x=>B.push([diasLabel(b.dias),areaShort(a.nome),'Sobreaviso',x.c.nome,x.days.map(d=>DSEM[dow(d)]).join(' · '),x.h,x.c.telefone||'']));}));
+  const wp=wb.addWorksheet('Plantonistas fds');
+  xTabela(wp,`Plantonistas por fim de semana e feriado · ${ymLabel(ym)}`,['Fim de semana / feriado','Área','Regime','Colaborador','Dias','Horas','Telefone'],B,{w:[24,24,13,34,16,8,16],grupoCol:0,
+    cor:(i,x,v)=>i===2?(v[2]==='Sobreaviso'?[XTAG.SA[0],XTAG.SA[1]]:[XTAG.J3[0],XTAG.J3[1]]):null,fmt:{5:'0"h"'}});
+  return wb;}
