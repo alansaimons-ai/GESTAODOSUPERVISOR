@@ -1023,7 +1023,7 @@ function metaBanner(ym){
   return `<div class="metab ${st.cls}"><div class="mb-main"><div class="mb-k">Sobreaviso · ${ymLabel(ym)}</div><div class="mb-v">${fmtN(s.t)} h <small>/ meta ${meta?fmtN(meta)+' h':'—'}</small></div>
    <div class="mb-bar"><i style="width:${Math.min(100,r*100).toFixed(1)}%"></i>${r>1?`<b style="left:${(100/r).toFixed(1)}%"></b>`:''}</div><div class="mb-s">${meta?Math.round(r*100)+'% da meta':''} ${st.pill}</div></div>
    <div class="mb-side"><div><b>${fmtN(s.we)} h</b><span>fins de semana e feriados</span></div><div><b>${fmtN(s.nt)} h</b><span>noites de dias úteis</span></div><div><b>${p.fds}</b><span>fins de semana no mês</span></div><div><b>${p.hol.length}</b><span>feriado(s) em dia útil</span></div>${sa?`<div><b>${fmtN(sa.t)} h</b><span>${esc(areaShort(ar.nome))} (${s.t?Math.round(sa.t/s.t*100):0}% do total)</span></div>`:''}</div>
-   ${metaFerramentas(ym)}${obs?`<div class="mb-obs">${over?'⚠️':'ℹ️'} ${obs} <span class="muted">Meta da equipe toda: ${metas().map(x=>`${fmtN(x.valor)} h desde ${x.desde<'2001'?'o início':ymShort(x.desde)}`).join(' · ')}.</span></div>`:''}</div>`;
+   ${anoLinha(ym)}${metaFerramentas(ym)}${obs?`<div class="mb-obs">${over?'⚠️':'ℹ️'} ${obs} <span class="muted">Meta da equipe toda: ${metas().map(x=>`${fmtN(x.valor)} h desde ${x.desde<'2001'?'o início':ymShort(x.desde)}`).join(' · ')}.</span></div>`:''}</div>`;
 }
 
 /* ---------- Histórico · consumo de horas x meta ---------- */
@@ -1739,7 +1739,8 @@ const nivelRisco=r=>r<2.6?['Baixo','b-ok']:r<4.2?['Médio','b-wa']:['Alto','b-er
 
 function abrirPlanoReducao(ym,tab){ym=ym||ui.ym;const tot=saMonth(ym,state.colaboradores).t,meta=metaOf(ym),exc=meta?Math.max(0,tot-meta):0;
   const {L,H}=redAlavancas(ym);const max=sum(L.map(x=>x.s));
-  const alvos=[...(exc>0?[{k:'meta',l:`Chegar na meta (${fmtN(meta)} h)`,h:exc,p:tot?exc/tot:0}]:[]),...[10,15,20].map(p=>({k:'p'+p,l:`Reduzir ${p}%`,h:Math.round(tot*p/100),p:p/100}))];
+  const AR=anoInfo(+ym.slice(0,4)).rows[+ym.slice(5)-1],exR=AR&&AR.ritmo>0?Math.max(0,tot-AR.ritmo):0;
+  const alvos=[...(exc>0?[{k:'meta',l:`Chegar na meta (${fmtN(meta)} h)`,h:exc,p:tot?exc/tot:0}]:[]),...(exR>0&&AR.ritmo!==meta?[{k:'ano',l:`Ritmo do ano (${fmtN(AR.ritmo)} h)`,h:exR,p:tot?exR/tot:0}]:[]),...[10,15,20].map(p=>({k:'p'+p,l:`Reduzir ${p}%`,h:Math.round(tot*p/100),p:p/100}))];
   let cur=tab||alvos[0].k;
   const opcoes=al=>{const ps=[['min','Menor impacto','Começa pelas áreas e horários de menor risco (histórico de acionamentos + perfil da área).'],['eq','Distribuída','Divide o esforço entre várias áreas para ninguém ficar muito descoberto.'],['capital','Protegendo a Capital','Não mexe em CN11 (Infra e TX Capital); só usa a Capital se não houver outro jeito.'],['soFds','Só fins de semana','Mantém as noites de dia útil como estão; reduz apenas fins de semana e feriados.']]
       .map(([m,l,d])=>({...redPlano(L,al.h,m),l,d}));const vis=new Set(),out=[];ps.forEach(p=>{if(p.itens.length&&!vis.has(p.sig)){vis.add(p.sig);out.push(p);}});
@@ -1795,3 +1796,29 @@ function reducaoCard(){const H=acHist(todayS().slice(0,7)),dis=isAdmin()?'':'dis
    <td>${H[a.id]?H[a.id].ac:0}<div class="small muted">fator ${(H[a.id]?H[a.id].f:1).toFixed(2)}</div></td></tr>`;}).join('')}</tbody></table></div></div>`;}
 ACT.redCfg=el=>{if(!isAdmin())return deny();const X=Object.assign({},state.config.reducaoAreas||{});const o=Object.assign({},X[el.dataset.a]||{});
   if(el.dataset.k==='cat'){o.cat=el.value;delete o.risco;delete o.minFds;delete o.minNoite;}else o[el.dataset.k]=el.value===''?null:+el.value;X[el.dataset.a]=o;state.config.reducaoAreas=X;touch();render();toast('Perfil de redução atualizado');};
+
+/* ================= meta anual e saldo do ano (v25) ================= */
+function anoInfo(y){const ms=[...Array(12)].map((_,i)=>`${y}-${pad(i+1)}`);const base=sum(ms.map(m=>metaBaseOf(m)||0));
+  const def=+((state.config.metaAnual||{})[y])||0;const anual=def||base;let acum=0;
+  const rows=ms.map((ym,i)=>{const s=saMonth(ym,state.colaboradores);const real=s.t>0;const meta=metaOf(ym)||0;const antes=anual-acum;const ritmo=Math.round(antes/(12-i));const uso=real?s.t:meta;acum+=uso;
+    return {ym,meta,pontual:!!metaPontualOf(ym),uso,real,antes,ritmo,saldo:anual-acum};});
+  return {y,anual,base,definida:!!def,rows,usado:acum};}
+function anoLinha(ym){const y=+ym.slice(0,4),A=anoInfo(y);if(!A.anual)return '';const r=A.rows[+ym.slice(5)-1];const rest=12-(+ym.slice(5));
+  const prev=A.rows.slice(0,+ym.slice(5)).some(x=>!x.real);const st=r.saldo<0?'er':r.uso>r.ritmo?'wa':'ok';
+  return `<div class="mb-ano ${st}"><div><span class="muted">Meta anual ${y}</span><b>${fmtN(A.anual)} h</b></div><div><span class="muted">Saldo antes de ${MESES[+ym.slice(5)-1].toLowerCase()}</span><b>${fmtN(r.antes)} h</b></div><div><span class="muted">${MESES[+ym.slice(5)-1]} usa</span><b>−${fmtN(r.uso)} h</b></div><div><span class="muted">Saldo do ano depois</span><b>${fmtN(r.saldo)} h</b></div><div><span class="muted">${rest?`Ritmo para fechar o ano (${rest} ${rest===1?'mês':'meses'})`:'Fechamento do ano'}</span><b>${rest?fmtN(Math.round(r.saldo/rest))+' h/mês':(r.saldo>=0?'dentro':'estourou')}</b></div>
+   <button class="btn sm gh" data-act="anoVer" data-v="${y}">📅 Visão do ano</button>${prev?'<span class="small muted" style="grid-column:1/-1">Meses sem escala gerada entram pela meta do mês.</span>':''}</div>`;}
+ACT.anoVer=el=>abrirVisaoAno(+el.dataset.v||+ui.ym.slice(0,4));
+function abrirVisaoAno(y){openModal({wide:true,render(){const A=anoInfo(y);const can=isAdmin();
+  return `${mHead(`Meta anual de sobreaviso · ${y}`)}<div class="mb">
+   <div class="bar" style="margin:0 0 10px"><button class="btn sm gh" data-act="ay" data-v="${y-1}">‹ ${y-1}</button><b style="font-size:16px">${y}</b><button class="btn sm gh" data-act="ay" data-v="${y+1}">${y+1} ›</button><span class="sp"></span>
+    <label class="small">Meta anual (h) <input type="number" id="ma_v" min="0" step="100" value="${A.definida?A.anual:''}" placeholder="${A.base}" style="width:110px" ${can?'':'disabled'}></label>${can?`<button class="btn sm pri" data-act="maOk">Salvar</button>${A.definida?'<button class="btn sm gh" data-act="maDel">Usar soma das metas</button>':''}`:''}</div>
+   <p class="hint" style="margin-top:0">${A.definida?`Meta anual definida: <b>${fmtN(A.anual)} h</b>.`:`Sem meta anual definida: usando a soma das metas mensais (<b>${fmtN(A.base)} h</b>).`} Cada mês desconta do saldo o que a escala consome; meses sem escala descontam a meta do mês. O <b>ritmo</b> é quanto cada mês pode usar, em média, para o ano fechar no saldo.</p>
+   <div class="tw"><table class="t"><thead><tr><th>Mês</th><th>Meta do mês</th><th>Saldo antes</th><th>Ritmo disponível</th><th>Consumo</th><th>vs ritmo</th><th>Saldo do ano depois</th></tr></thead><tbody>
+   ${A.rows.map(r=>{const d=r.uso-r.ritmo;return `<tr class="${r.ym===ui.ym?'sel':''}"><td><b>${MESES[+r.ym.slice(5)-1]}</b></td><td>${r.meta?fmtN(r.meta)+' h':'—'}${r.pontual?' <span class="badge b-wa">pontual</span>':''}</td><td>${fmtN(r.antes)} h</td><td>${fmtN(r.ritmo)} h</td>
+     <td><b>${fmtN(r.uso)} h</b> <span class="small muted">${r.real?'escala':'pela meta'}</span></td><td class="${d>0?'neg':'pos'}">${d>0?'+':''}${fmtN(d)} h</td><td><b class="${r.saldo<0?'neg':''}">${fmtN(r.saldo)} h</b></td></tr>`;}).join('')}
+   </tbody><tfoot><tr><td><b>Ano</b></td><td>${fmtN(sum(A.rows.map(r=>r.meta)))} h</td><td></td><td></td><td><b>${fmtN(A.usado)} h</b></td><td></td><td><b class="${A.anual-A.usado<0?'neg':''}">${fmtN(A.anual-A.usado)} h</b></td></tr></tfoot></table></div></div>
+   <div class="mf"><span class="sp"></span><button class="btn" data-act="close">Fechar</button></div>`;},
+  act(a,el){if(a==='close')return closeModal();if(a==='ay'){y=+el.dataset.v;return drawModal();}if(!isAdmin())return deny();
+    const X=Object.assign({},state.config.metaAnual||{});
+    if(a==='maDel'){delete X[y];state.config.metaAnual=X;touch();render();drawModal();return toast('Meta anual = soma das metas mensais');}
+    if(a==='maOk'){const v=Math.round(+val('ma_v'));if(!(v>0))return toast('Informe a meta anual em horas');X[y]=v;state.config.metaAnual=X;touch();render();drawModal();toast(`Meta anual de ${y}: ${fmtN(v)} h`);}}});}
