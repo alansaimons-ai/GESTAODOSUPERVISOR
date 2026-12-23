@@ -832,7 +832,7 @@ function rConfig(){
    <div class="bar"><button class="btn" data-act="exportJson">Copiar backup (JSON)</button><label class="btn needs-admin" style="flex-direction:row;font-size:14px">Importar arquivo…<input type="file" accept=".json,application/json" data-chg="importFile" style="display:none"></label></div>
    <div class="needs-admin"><textarea id="imp" placeholder="…ou cole aqui o conteúdo do backup" style="width:100%;height:80px;font-family:monospace;font-size:12px"></textarea><div class="bar" style="margin-top:8px"><button class="btn" data-act="importPaste">Importar texto colado</button></div></div></div>
   ${ROLE()!=='leitura'?`<div class="card"><h3>Histórico de alterações</h3><p class="hint" style="margin-top:0">Toda alteração fica registrada no banco com usuário, data e o valor anterior.</p>${AUDIT?auditHtml():'<button class="btn" data-act="loadAudit">Carregar últimas alterações</button>'}</div>`:''}
-  ${metasCard()}${telegramCard()}<div class="card"><h3>Regras do gerador</h3><div class="fg"><label>Sem plantão nos dias antes das férias<input type="number" min="0" max="10" data-chg="cfgNum" data-k="semPlantaoAntesFerias" value="${vacBuf().antes}" ${isAdmin()?'':'disabled'}></label><label>Sem plantão nos dias após o retorno<input type="number" min="0" max="10" data-chg="cfgNum" data-k="semPlantaoAposFerias" value="${vacBuf().depois}" ${isAdmin()?'':'disabled'}></label></div><p class="hint">Ex.: com 3 dias, quem sai de férias na segunda não pega o plantão do fim de semana anterior nem a noite de sexta. Se a equipe não tiver outra pessoa disponível, o gerador escala assim mesmo e mostra um alerta.</p></div>
+  ${metasCard()}${reducaoCard()}${telegramCard()}<div class="card"><h3>Regras do gerador</h3><div class="fg"><label>Sem plantão nos dias antes das férias<input type="number" min="0" max="10" data-chg="cfgNum" data-k="semPlantaoAntesFerias" value="${vacBuf().antes}" ${isAdmin()?'':'disabled'}></label><label>Sem plantão nos dias após o retorno<input type="number" min="0" max="10" data-chg="cfgNum" data-k="semPlantaoAposFerias" value="${vacBuf().depois}" ${isAdmin()?'':'disabled'}></label></div><p class="hint">Ex.: com 3 dias, quem sai de férias na segunda não pega o plantão do fim de semana anterior nem a noite de sexta. Se a equipe não tiver outra pessoa disponível, o gerador escala assim mesmo e mostra um alerta.</p></div>
   ${regrasCard()}<div class="card"><h3>Regras fixas do sistema</h3><ul class="rules small">
    <li><b>Véspera e retorno de férias</b>: sem plantão nos ${vacBuf().antes} dia(s) antes do início das férias e no(s) ${vacBuf().depois} dia(s) após o retorno, quando houver outra pessoa disponível.</li>
    <li><b>Formato</b>: igual à planilha — número na célula = horas de sobreaviso no dia; J3, FO, BH, FA, AT como siglas. Férias vêm do módulo de férias (FE).</li>
@@ -855,7 +855,7 @@ const ACT={
   allAl(){ui.allAl=!ui.allAl;render();},
   saveNow(){clearTimeout(saveTimer);doSave();},
   gen(){const aList=escSel();const has=aList.some(a=>hasMonthData(ui.ym,a.id));
-    const run=()=>{let miss=[];aList.forEach(a=>miss.push(...gerarEscala(ui.ym,a.id)));touch();render();toast(miss.length?`Escala gerada · ${miss.length} vaga(s) sem plantonista (veja os alertas)`:'Escala gerada respeitando as regras');};
+    const run=()=>{let miss=[];aList.forEach(a=>miss.push(...gerarEscala(ui.ym,a.id)));if(state.config.reducoes&&state.config.reducoes[ui.ym]){const X=Object.assign({},state.config.reducoes);delete X[ui.ym];state.config.reducoes=X;}touch();render();{const mt=metaOf(ui.ym),tt=saMonth(ui.ym,state.colaboradores).t;if(mt&&tt>mt)setTimeout(()=>abrirPlanoReducao(ui.ym),400);}toast(miss.length?`Escala gerada · ${miss.length} vaga(s) sem plantonista (veja os alertas)`:'Escala gerada respeitando as regras');};
     if(has)confirmBox('Gerar a escala novamente?',`Os sobreavisos, J3 e folgas (FO) de <b>${ymLabel(ui.ym)}</b> em <b>${esc(escLabel())}</b> serão refeitos. Férias, BH, FA e atestados são mantidos.`,'Gerar novamente',run);else run();},
   cell(el){openCell(el.dataset.c,el.dataset.d);},
   copyTsv(){copyText(escalaTsv());},
@@ -1004,7 +1004,7 @@ function rHist(){return ui.hv==='consumo'?rHistConsumo():ui.hv==='he'?rHistHE():
 /* ---------- metas de sobreaviso ---------- */
 const META_DEF=[{desde:'2000-01',valor:2300},{desde:'2026-09',valor:2000}];
 const metas=()=>{const m=state.config.metasSobreaviso;return (Array.isArray(m)&&m.length?m:META_DEF).slice().sort((a,b)=>cmp(a.desde,b.desde));};
-const metaOf=ym=>{let v=null;metas().forEach(x=>{if(x.desde<=ym)v=+x.valor;});return v;};
+const metaOf=ym=>{const pp=state.config.metaPontual&&+state.config.metaPontual[ym];if(pp>0)return pp;let v=null;metas().forEach(x=>{if(x.desde<=ym)v=+x.valor;});return v;};
 function monthProfile(ym){const ds=monthDays(ym);const sat=ds.filter(d=>dow(d)===6).length,sun=ds.filter(d=>dow(d)===0).length;const hol=ds.filter(d=>isHol(d)&&!isWE(d));return{sat,sun,fds:Math.max(sat,sun),hol};}
 function monthNotes(ym){const p=monthProfile(ym),r=[];if(p.fds>=5)r.push(`${p.fds} fins de semana`);if(p.hol.length)r.push(`${p.hol.length} feriado${p.hol.length>1?'s':''} em dia útil (${p.hol.map(d=>`${fmtS(d)} ${holName(d)}`).join(', ')})`);return r;}
 function saMonth(ym,cs){let t=0,we=0,nt=0,j3=0,ac=0,fds=0;const m=state.escala[ym];
@@ -1023,7 +1023,7 @@ function metaBanner(ym){
   return `<div class="metab ${st.cls}"><div class="mb-main"><div class="mb-k">Sobreaviso · ${ymLabel(ym)}</div><div class="mb-v">${fmtN(s.t)} h <small>/ meta ${meta?fmtN(meta)+' h':'—'}</small></div>
    <div class="mb-bar"><i style="width:${Math.min(100,r*100).toFixed(1)}%"></i>${r>1?`<b style="left:${(100/r).toFixed(1)}%"></b>`:''}</div><div class="mb-s">${meta?Math.round(r*100)+'% da meta':''} ${st.pill}</div></div>
    <div class="mb-side"><div><b>${fmtN(s.we)} h</b><span>fins de semana e feriados</span></div><div><b>${fmtN(s.nt)} h</b><span>noites de dias úteis</span></div><div><b>${p.fds}</b><span>fins de semana no mês</span></div><div><b>${p.hol.length}</b><span>feriado(s) em dia útil</span></div>${sa?`<div><b>${fmtN(sa.t)} h</b><span>${esc(areaShort(ar.nome))} (${s.t?Math.round(sa.t/s.t*100):0}% do total)</span></div>`:''}</div>
-   ${obs?`<div class="mb-obs">${over?'⚠️':'ℹ️'} ${obs} <span class="muted">Meta da equipe toda: ${metas().map(x=>`${fmtN(x.valor)} h desde ${x.desde<'2001'?'o início':ymShort(x.desde)}`).join(' · ')}.</span></div>`:''}</div>`;
+   ${metaFerramentas(ym)}${obs?`<div class="mb-obs">${over?'⚠️':'ℹ️'} ${obs} <span class="muted">Meta da equipe toda: ${metas().map(x=>`${fmtN(x.valor)} h desde ${x.desde<'2001'?'o início':ymShort(x.desde)}`).join(' · ')}.</span></div>`:''}</div>`;
 }
 
 /* ---------- Histórico · consumo de horas x meta ---------- */
@@ -1684,3 +1684,114 @@ function xAbaLancFerias(wb,anos){
   ['De','Até','Grupo','Quem'].forEach((t,i)=>xCel(wc.getCell(2,i+1),{v:t,b:true,bg:XC.grafite,color:XC.amarelo}));
   cdAll.list.forEach((x,i)=>{[fmt(x.de),fmt(x.ate),x.grupo,x.nomes].forEach((v,k)=>xCel(wc.getCell(3+i,k+1),{v,h:k>1?'left':'center',bg:k<2?'FFFDE2E2':i%2?'FFF7F7FA':XC.branco,color:k<2?'FFB42318':XC.grafite,b:k<2,wrap:k===3}));});
   if(!cdAll.list.length)xCel(wc.getCell(3,1),{v:'Sem conflitos.',i:true,h:'left',borda:false});}
+
+/* ================= meta pontual do mês + plano de redução (v24) ================= */
+const metaBaseOf=ym=>{let v=null;metas().forEach(x=>{if(x.desde<=ym)v=+x.valor;});return v;};
+const metaPontualOf=ym=>{const p=(state.config.metaPontual||{})[ym];return p>0?+p:null;};
+const RED_CAT={
+  infraCap:{l:'Infra Capital',risco:5,minFds:12,minNoite:3,nota:'Maior risco para a planta: maior concentração de estações GCN. 12h cobre só meio período do dia, e cortar a noite deixa a madrugada sem pronto atendimento.'},
+  txCap:{l:'TX e CD Capital',risco:3,minFds:15,minNoite:0,nota:'Maior número de técnicos e J3 das 08h às 17h: até 15h ainda há ao menos 1 recurso em tempo integral, mas só 1 para emergências simultâneas.'},
+  apoioTx:{l:'Plantão apoio TX',risco:3.5,minFds:18,minNoite:0,nota:'Dita o ritmo do atendimento e direciona o time; maiores valores financeiros. Mínimo sugerido 18h.'},
+  apoioInfra:{l:'Plantão apoio Infra',risco:3.5,minFds:12,minNoite:0,nota:'Dita o ritmo do atendimento e direciona o time; maiores valores financeiros. Mínimo sugerido 12h.'},
+  intAlto:{l:'Interior · mais acionamentos',risco:3,minFds:12,minNoite:2,nota:'Poucos técnicos por raio de cobertura e deslocamentos longos; CN12 e CN19 têm historicamente mais acionamentos.'},
+  intBaixo:{l:'Interior · menos acionamentos',risco:1.5,minFds:12,minNoite:2,nota:'Poucos técnicos por raio e deslocamentos longos, porém CN13, CN16, CN17 e CN18 têm historicamente menos acionamentos.'},
+  outro:{l:'Outra',risco:2.5,minFds:12,minNoite:2,nota:''}};
+function catAuto(a){const n=nrm(a.nome),p=nrm(a.planilha||'');const t=n+' '+p;
+  if(/APOIO/.test(t))return /TX|CX|CD/.test(t)?'apoioTx':'apoioInfra';
+  if(/PLANTAO/.test(t)&&/INFRA/.test(t))return 'apoioInfra';
+  const cns=(n.split(' - ')[0].match(/\d{2}/g)||[]).map(Number);
+  if(cns.includes(11))return /INFRA/.test(n)&&!/TX/.test(n)?'infraCap':'txCap';
+  if(cns.some(x=>x>=12&&x<=19))return cns.some(x=>x===12||x===19)?'intAlto':'intBaixo';
+  return 'outro';}
+function redCfg(a){const o=(state.config.reducaoAreas||{})[a.id]||{};const cat=RED_CAT[o.cat]?o.cat:catAuto(a);const b=RED_CAT[cat];
+  return {cat,l:b.l,nota:b.nota,risco:o.risco!=null&&o.risco!==''?+o.risco:b.risco,minFds:o.minFds!=null&&o.minFds!==''?+o.minFds:b.minFds,minNoite:o.minNoite!=null&&o.minNoite!==''?+o.minNoite:b.minNoite};}
+// acionamentos dos últimos 12 meses por hora de sobreaviso (histórico da própria ferramenta)
+function acHist(ym){const R={},tot={ac:0,h:0};state.areas.forEach(a=>R[a.id]={ac:0,h:0});
+  for(let i=1;i<=12;i++){const m=ymAdd(ym,-i),E=state.escala[m]||{},A=state.acionados[m]||{};
+    state.colaboradores.forEach(c=>{const r=R[c.areaId];if(!r)return;const cells=E[c.id];if(cells)for(const dd in cells)if(isNum(cells[dd]))r.h+=cells[dd];if(A[c.id])r.ac+=Object.keys(A[c.id]).length;});}
+  state.areas.forEach(a=>{tot.ac+=R[a.id].ac;tot.h+=R[a.id].h;});const avg=tot.h?tot.ac/tot.h:0;
+  state.areas.forEach(a=>{const r=R[a.id];r.f=avg&&r.h?Math.max(.75,Math.min(1.4,Math.sqrt((r.ac/r.h)/avg))):1;});return R;}
+// alavancas de redução do mês: limite de horas nos fins de semana/feriados e nas noites de dia útil
+function redAlavancas(ym){const H=acHist(ym),days=monthDays(ym),L=[];
+  areasSorted().forEach(a=>{const cf=redCfg(a),cs=colabsOfArea(a.id,ym);const fds=[],noi=[];
+    cs.forEach(c=>days.forEach(d=>{const v=getV(c.id,d);if(!isNum(v))return;(isWork(d)?noi:fds).push(v);}));
+    const S=(arr,cap)=>sum(arr.map(h=>Math.max(0,h-cap)));const fac=H[a.id]?H[a.id].f:1;
+    if(fds.length){const M=Math.max(...fds);const caps=[20,18,16,15,12,8].filter(x=>x<M&&x>=cf.minFds);let prev=M;
+      caps.forEach(cap=>{const s=S(fds,cap)-S(fds,prev);if(s>0){const dep=(M-cap)/M;L.push({a,cf,k:'fds',de:prev,ate:cap,max:M,s,rh:cf.risco*fac*(1+4*dep*dep)});}prev=cap;});}
+    if(noi.length){const M=Math.max(...noi);let prev=M;for(let cap=M-1;cap>=Math.max(1,cf.minNoite);cap--){const s=S(noi,cap)-S(noi,prev);if(s>0){const dep=(M-cap)/M;L.push({a,cf,k:'noite',de:prev,ate:cap,max:M,s,rh:cf.risco*fac*(1.3+4*dep*dep)*(cf.cat==='infraCap'?1.5:1)});}prev=cap;}}});
+  return {L,H};}
+function redPlano(L,alvo,modo){const chains={};L.forEach(x=>{const k=x.a.id+'|'+x.k;(chains[k]=chains[k]||[]).push(x);});
+  const pos={},porArea={},esc=[];let tot=0;const ok=x=>modo==='soFds'?x.k==='fds':modo==='capital'?!['infraCap','txCap'].includes(x.cf.cat):true;
+  const prox=()=>Object.keys(chains).map(k=>chains[k][pos[k]||0]).filter(Boolean);
+  for(let g=0;g<200&&tot<alvo;g++){let c=prox().filter(ok);if(!c.length&&modo==='capital')c=prox();if(!c.length)break;
+    const sc=x=>x.rh*(modo==='eq'?1+3*((porArea[x.a.id]||0)/Math.max(1,alvo)):1)*(modo==='eq'?1:1);
+    c.sort((x,y)=>sc(x)-sc(y)||y.s-x.s);const x=c[0];const k=x.a.id+'|'+x.k;pos[k]=(pos[k]||0)+1;esc.push(x);tot+=x.s;porArea[x.a.id]=(porArea[x.a.id]||0)+x.s;}
+  // agrupa por área/tipo: do valor original ao limite final
+  const G={};esc.forEach(x=>{const k=x.a.id+'|'+x.k;const o=G[k]=G[k]||{a:x.a,cf:x.cf,k:x.k,de:x.max,ate:x.ate,s:0,r:0};o.ate=Math.min(o.ate,x.ate);o.s+=x.s;o.r+=x.rh*x.s;});
+  const itens=Object.values(G).sort((x,y)=>(x.a.ordem??99)-(y.a.ordem??99)||cmp(x.k,y.k));const r=tot?sum(itens.map(i=>i.r))/tot:0;
+  return {modo,itens,tot,ok:tot>=alvo,risco:r,sig:itens.map(i=>i.a.id+i.k+i.ate).join(',')};}
+function redImpacto(i){const cf=i.cf,a=i.a;
+  if(i.k==='noite'){const ini=a.noturnoIni||'00:00';return `Noites de dia útil cobertas de ${ini.slice(0,2)}h às ${pad((+ini.slice(0,2)+i.ate)%24)}h (antes até ${pad((+ini.slice(0,2)+i.de)%24)}h)${cf.cat==='infraCap'?' — madrugada até 08h fica sem pronto atendimento na região com mais estações GCN':''}.`;}
+  const t=[];if(cf.cat==='infraCap'&&i.ate<=12)t.push('cobertura de apenas meio período do dia');if(cf.cat==='txCap')t.push(i.ate>=15?'J3 garante 1 recurso das 08h às 17h; só 1 para emergências simultâneas':'abaixo de 15h pode faltar recurso fora do horário do J3');
+  if(cf.cat==='apoioTx'&&i.ate<18)t.push('abaixo do mínimo sugerido de 18h');if(/^int/.test(cf.cat))t.push('deslocamentos longos: atendimento mais lento fora da janela');if(/^apoio/.test(cf.cat))t.push('quem direciona o time fica menos horas disponível');
+  return `Fins de semana e feriados limitados a ${i.ate}h por dia (antes até ${i.de}h)${t.length?' — '+t.join('; '):''}.`;}
+const nivelRisco=r=>r<2.6?['Baixo','b-ok']:r<4.2?['Médio','b-wa']:['Alto','b-er'];
+
+function abrirPlanoReducao(ym,tab){ym=ym||ui.ym;const tot=saMonth(ym,state.colaboradores).t,meta=metaOf(ym),exc=meta?Math.max(0,tot-meta):0;
+  const {L,H}=redAlavancas(ym);const max=sum(L.map(x=>x.s));
+  const alvos=[...(exc>0?[{k:'meta',l:`Chegar na meta (${fmtN(meta)} h)`,h:exc,p:tot?exc/tot:0}]:[]),...[10,15,20].map(p=>({k:'p'+p,l:`Reduzir ${p}%`,h:Math.round(tot*p/100),p:p/100}))];
+  let cur=tab||alvos[0].k;
+  const opcoes=al=>{const ps=[['min','Menor impacto','Começa pelas áreas e horários de menor risco (histórico de acionamentos + perfil da área).'],['eq','Distribuída','Divide o esforço entre várias áreas para ninguém ficar muito descoberto.'],['capital','Protegendo a Capital','Não mexe em CN11 (Infra e TX Capital); só usa a Capital se não houver outro jeito.'],['soFds','Só fins de semana','Mantém as noites de dia útil como estão; reduz apenas fins de semana e feriados.']]
+      .map(([m,l,d])=>({...redPlano(L,al.h,m),l,d}));const vis=new Set(),out=[];ps.forEach(p=>{if(p.itens.length&&!vis.has(p.sig)){vis.add(p.sig);out.push(p);}});
+    return out.sort((x,y)=>(y.ok-x.ok)||x.risco-y.risco).slice(0,3);};
+  const can=isAdmin();
+  openModal({wide:true,render(){const al=alvos.find(x=>x.k===cur)||alvos[0];const ops=opcoes(al);const nomes=['Menos agressiva','Intermediária','Mais agressiva'];
+    return `${mHead(`Plano de redução · ${ymLabel(ym)}`)}<div class="mb">
+    <div class="imp-k"><div><b>${fmtN(tot)} h</b><span>sobreaviso projetado</span></div><div><b>${meta?fmtN(meta)+' h':'—'}</b><span>meta ${metaPontualOf(ym)?'pontual deste mês':'do mês'}</span></div><div class="${exc?'er':''}"><b>${exc?'+'+fmtN(exc)+' h':'ok'}</b><span>${exc?`acima da meta (${Math.round(exc/tot*100)}%)`:'dentro da meta'}</span></div><div><b>${fmtN(max)} h</b><span>redução máxima respeitando os mínimos</span></div></div>
+    ${monthNotes(ym).length?`<p class="hint" style="margin:6px 0 0">Mês com ${monthNotes(ym).join(' e ')}.</p>`:''}
+    <div class="subtabs" style="margin:12px 0 10px">${alvos.map(x=>`<button class="${x.k===cur?'on':''}" data-act="rt" data-v="${x.k}">${x.l} · −${fmtN(x.h)} h</button>`).join('')}</div>
+    <p class="hint" style="margin-top:0"><b>${al.l}:</b> reduzir <b>${fmtN(al.h)} h</b> (${Math.round(al.p*100)}%) → ficaria em <b>${fmtN(tot-al.h)} h</b>${meta?` · meta ${fmtN(meta)} h`:''}.</p>
+    ${!L.length?'<div class="alert info">Não há horas de sobreaviso lançadas neste mês para reduzir. Gere a escala primeiro.</div>':''}
+    <div class="redops">${ops.map((o,i)=>{const [rl,rc]=nivelRisco(o.risco);return `<div class="redop ${o.ok?'':'nao'}"><div class="redh"><div><b>${nomes[Math.min(i,2)]}</b> <span class="muted small">· ${o.l}</span></div><span class="badge ${rc}">Impacto ${rl}</span></div>
+      <p class="hint" style="margin:2px 0 8px">${o.d}</p>
+      <div class="redt"><b>−${fmtN(o.tot)} h</b><span>${fmtN(tot-o.tot)} h no mês ${o.ok?'✓ atinge':'✗ não atinge'} o alvo</span></div>
+      <ul class="redl">${o.itens.map(it=>`<li><div><b>${esc(areaShort(it.a.nome))}</b> <span class="badge">${esc(it.cf.l)}</span> <b class="neg">−${fmtN(it.s)} h</b></div><div class="small muted">${esc(redImpacto(it))}</div></li>`).join('')}</ul>
+      ${can?`<button class="btn ${i===0?'pri':''} sm" data-act="rApl" data-i="${i}">Aplicar esta opção na escala</button>`:'<p class="hint">Só o administrador aplica a redução.</p>'}</div>`;}).join('')||(L.length?'<div class="alert warn">Nenhuma combinação disponível com os mínimos configurados.</div>':'')}</div>
+    <details class="hint" style="margin-top:10px"><summary>Como as opções são calculadas</summary><p>Cada área tem um perfil de risco (Configurações → Plano de redução): risco de 1 a 5, mínimo de horas no fim de semana/feriado e mínimo na noite. O risco é ajustado pelo histórico de acionamentos dos últimos 12 meses (${state.areas.map(a=>`${esc(areaShort(a.nome))}: ${H[a.id]?H[a.id].ac:0} acion.`).join(' · ')}). Cortes mais profundos pesam mais. A redução vale só para ${ymLabel(ym)} — as regras das áreas não mudam.</p></details></div>
+    <div class="mf"><button class="btn gh" data-act="rMeta">🎯 Meta pontual do mês</button><span class="sp"></span><button class="btn" data-act="close">Fechar</button></div>`;},
+   act(a,el){if(a==='close')return closeModal();if(a==='rt'){cur=el.dataset.v;return drawModal();}if(a==='rMeta'){closeModal();return abrirMetaPontual(ym);}
+     if(a==='rApl'){if(!can)return deny();const al=alvos.find(x=>x.k===cur)||alvos[0];const o=opcoes(al)[+el.dataset.i];if(!o)return;
+       confirmBox('Aplicar redução',`Vai limitar as horas de sobreaviso de ${ymLabel(ym)} em ${o.itens.length} ponto(s), reduzindo <b>${fmtN(o.tot)} h</b> (de ${fmtN(tot)} para ${fmtN(tot-o.tot)} h). Dá para desfazer depois pelo banner da meta.`,'Aplicar',()=>aplicarReducao(ym,o,al));}}});}
+function aplicarReducao(ym,o,al){const antes=[];const days=monthDays(ym);
+  o.itens.forEach(it=>colabsOfArea(it.a.id,ym).forEach(c=>days.forEach(d=>{const v=getV(c.id,d);if(!isNum(v)||(it.k==='fds')===isWork(d))return;if(v>it.ate){antes.push([c.id,d,v,it.ate]);setV(c.id,d,it.ate);}})));
+  const R=state.config.reducoes=Object.assign({},state.config.reducoes||{});R[ym]={em:todayS(),alvo:al.l,opcao:o.l,horas:o.tot,itens:o.itens.map(it=>`${areaShort(it.a.nome)}: ${it.k==='fds'?'fins de semana/feriados':'noites'} até ${it.ate}h (−${fmtN(it.s)} h)`),antes};
+  touch();render();toast(`Redução aplicada · −${fmtN(o.tot)} h em ${ymLabel(ym)}`);}
+ACT.rDesf=()=>{if(!isAdmin())return deny();const ym=ui.ym,R=(state.config.reducoes||{})[ym];if(!R)return;
+  confirmBox('Desfazer redução',`Volta as horas de ${ymLabel(ym)} para os valores antes da redução (${fmtN(R.horas)} h). Células alteradas à mão depois disso ficam como estão.`,'Desfazer',()=>{let n=0;(R.antes||[]).forEach(([cid,d,v,cap])=>{if(getV(cid,d)===cap){setV(cid,d,v);n++;}});const X=Object.assign({},state.config.reducoes);delete X[ym];state.config.reducoes=X;touch();render();toast(`Redução desfeita · ${n} dia(s) restaurados`);});};
+ACT.rPlano=()=>abrirPlanoReducao(ui.ym);
+ACT.rMetaP=()=>abrirMetaPontual(ui.ym);
+function abrirMetaPontual(ym){const base=metaBaseOf(ym),p=metaPontualOf(ym);
+  openModal({render:()=>`${mHead(`Meta pontual · ${ymLabel(ym)}`)}<div class="mb"><p class="hint" style="margin-top:0">Vale <b>só para ${ymLabel(ym)}</b>. Os outros meses continuam com a meta padrão (${base?fmtN(base)+' h':'—'}).</p>
+    <div class="fg"><label>Meta deste mês (horas)<input type="number" id="mp_v" min="100" step="10" value="${p||''}" placeholder="${base||''}"></label></div>
+    ${base?`<div class="bar" style="margin:0">${[5,10,15,20].map(x=>`<button class="btn sm" data-act="mpP" data-v="${Math.round(base*(1-x/100)/10)*10}">−${x}% · ${fmtN(Math.round(base*(1-x/100)/10)*10)} h</button>`).join('')}</div>`:''}</div>
+    <div class="mf">${p?'<button class="btn gh" data-act="mpDel">Voltar à meta padrão</button>':''}<span class="sp"></span><button class="btn" data-act="close">Cancelar</button><button class="btn pri" data-act="mpOk">Salvar</button></div>`,
+   act(a,el){if(a==='close')return closeModal();if(!isAdmin())return deny();
+     if(a==='mpP'){$('#mp_v').value=el.dataset.v;return;}
+     const X=Object.assign({},state.config.metaPontual||{});
+     if(a==='mpDel'){delete X[ym];state.config.metaPontual=X;touch();closeModal();render();return toast('Meta padrão restaurada');}
+     if(a==='mpOk'){const v=Math.round(+val('mp_v'));if(!(v>0))return toast('Informe a meta em horas');X[ym]=v;state.config.metaPontual=X;touch();closeModal();render();toast(`Meta pontual de ${ymLabel(ym)}: ${fmtN(v)} h`);
+       const t=saMonth(ym,state.colaboradores).t;if(t>v)setTimeout(()=>abrirPlanoReducao(ym,'meta'),250);}}});}
+function metaFerramentas(ym){const R=(state.config.reducoes||{})[ym],p=metaPontualOf(ym);
+  return `<div class="mb-tools">${p?`<span class="badge b-wa">Meta pontual: ${fmtN(p)} h (padrão ${fmtN(metaBaseOf(ym)||0)} h)</span>`:''}<button class="btn sm gh" data-act="rMetaP">🎯 ${p?'Alterar meta pontual':'Meta pontual do mês'}</button><button class="btn sm" data-act="rPlano">📉 Plano de redução</button>
+   ${R?`<span class="small">✂️ Redução aplicada em ${fmtS(R.em)} (${esc(R.opcao)}, −${fmtN(R.horas)} h): ${esc(R.itens.join(' · '))}</span>${isAdmin()?'<button class="btn sm gh" data-act="rDesf">Desfazer redução</button>':''}`:''}</div>`;}
+/* configurações: perfil de risco por área */
+function reducaoCard(){const H=acHist(todayS().slice(0,7)),dis=isAdmin()?'':'disabled';
+  return `<div class="card"><h3>Plano de redução · perfil por área</h3><p class="hint" style="margin-top:0">Usado para sugerir onde cortar horas quando a escala passa da meta. Risco de 1 (baixo) a 5 (alto); mínimos de horas que a sugestão nunca ultrapassa. Os acionamentos dos últimos 12 meses ajustam o risco automaticamente.</p>
+  <div class="tw"><table class="t"><thead><tr><th>Área</th><th>Perfil</th><th>Risco</th><th>Mín. fds/feriado</th><th>Mín. noite</th><th>Acion. 12m</th></tr></thead><tbody>${areasSorted().map(a=>{const c=redCfg(a);return `<tr><td><b>${esc(areaShort(a.nome))}</b><div class="small muted">${esc(c.nota)}</div></td>
+   <td><select data-chg="redCfg" data-a="${a.id}" data-k="cat" ${dis}>${Object.entries(RED_CAT).map(([k,v])=>`<option value="${k}" ${k===c.cat?'selected':''}>${esc(v.l)}</option>`).join('')}</select></td>
+   <td><input type="number" min="1" max="5" step="0.5" style="width:64px" data-chg="redCfg" data-a="${a.id}" data-k="risco" value="${c.risco}" ${dis}></td>
+   <td><input type="number" min="0" max="24" style="width:64px" data-chg="redCfg" data-a="${a.id}" data-k="minFds" value="${c.minFds}" ${dis}> h</td>
+   <td><input type="number" min="0" max="12" style="width:64px" data-chg="redCfg" data-a="${a.id}" data-k="minNoite" value="${c.minNoite}" ${dis}> h</td>
+   <td>${H[a.id]?H[a.id].ac:0}<div class="small muted">fator ${(H[a.id]?H[a.id].f:1).toFixed(2)}</div></td></tr>`;}).join('')}</tbody></table></div></div>`;}
+ACT.redCfg=el=>{if(!isAdmin())return deny();const X=Object.assign({},state.config.reducaoAreas||{});const o=Object.assign({},X[el.dataset.a]||{});
+  if(el.dataset.k==='cat'){o.cat=el.value;delete o.risco;delete o.minFds;delete o.minNoite;}else o[el.dataset.k]=el.value===''?null:+el.value;X[el.dataset.a]=o;state.config.reducaoAreas=X;touch();render();toast('Perfil de redução atualizado');};
