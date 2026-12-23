@@ -614,7 +614,7 @@ function rEscala(){
   return pageHead('Escala de plantão','Escala','Mesmo formato da planilha: número na célula = horas de sobreaviso no dia. Clique numa célula para lançar, trocar ou marcar acionamento.')+metaBanner(ym)+`
   <div class="bar"><div class="mnav"><button class="btn" data-act="ym" data-v="-1">‹</button><b>${ymLabel(ym)}</b><button class="btn" data-act="ym" data-v="1">›</button></div>
   ${msel('escAreas','Áreas',opt('escAreas',areasSorted().map(x=>({v:x.id,l:x.nome,s:String(colabsOfArea(x.id,ui.ym).length)}))),{all:'Todas as áreas'})}<span class="sp"></span>
-  <button class="btn needs-edit" data-act="newSN">+ Sobreaviso em vários dias</button>${shareBtn()}<label class="btn needs-edit" title="Atualiza a escala do mês aberto com a planilha no modelo da equipe (aba “Mês Ano”)">⇪ Atualizar com Excel<input type="file" accept=".xlsx,.xlsm,.xls" data-chg="escImport" style="display:none"></label><button class="btn" data-act="copyTsv">Copiar para Excel</button><button class="btn dan needs-edit" data-act="limpar" title="Remove sobreavisos, J3 e folgas de plantão do mês (mantém férias, BH, FA e atestados)">✕ Limpar escala</button><button class="btn pri needs-edit" data-act="gen">⚙ Gerar escala ${ui.escAreas.length===1?'da área':ui.escAreas.length?`das ${ui.escAreas.length} áreas`:'de todas as áreas'}</button></div>
+  <button class="btn needs-edit" data-act="newSN">+ Sobreaviso em vários dias</button>${shareBtn()}<button class="btn gh" data-act="bkEsc" title="Baixar backup da escala em Excel, com a formatação da ferramenta">⤓ Backup Excel</button><label class="btn needs-edit" title="Atualiza a escala do mês aberto com a planilha no modelo da equipe (aba “Mês Ano”)">⇪ Atualizar com Excel<input type="file" accept=".xlsx,.xlsm,.xls" data-chg="escImport" style="display:none"></label><button class="btn" data-act="copyTsv">Copiar para Excel</button><button class="btn dan needs-edit" data-act="limpar" title="Remove sobreavisos, J3 e folgas de plantão do mês (mantém férias, BH, FA e atestados)">✕ Limpar escala</button><button class="btn pri needs-edit" data-act="gen">⚙ Gerar escala ${ui.escAreas.length===1?'da área':ui.escAreas.length?`das ${ui.escAreas.length} áreas`:'de todas as áreas'}</button></div>
   ${alerts.length?`<div class="card"><h3>Alertas (${alerts.filter(a=>a.lvl==='err').length} críticos · ${alerts.filter(a=>a.lvl==='warn').length} atenção · ${alerts.filter(a=>a.lvl==='info').length} info)</h3>${alertHtml(shown)}${alerts.length>6?`<button class="btn sm" data-act="allAl">${ui.allAl?'Mostrar menos':`Ver todos os ${alerts.length}`}</button>`:''}</div>`:'<div class="alert ok">✅ Escala dentro das regras.</div>'}
   ${orientacoesHtml()}<div class="legend"><span><i class="tag t-SA">24</i>Horas de sobreaviso (⚡ acionado)</span><span><i class="tag t-J3">J3</i>Plantão 08h–17h</span><span><i class="tag t-F">FO</i>Folga</span><span><i class="tag t-FE">FE</i>Férias</span><span><i class="tag t-BH">BH</i>Banco de horas</span><span><i class="tag t-FA">FA</i>Folga abonada</span><span><i class="tag t-AT">AT</i>Atestado</span><span><i class="tag t-X">M</i>Outros</span></div>
   <div class="gridwrap" data-keep="grid"><table class="g"><thead><tr><th class="nm" rowspan="2">Colaborador</th>${head1}<th rowspan="2">J3<br>dias</th><th rowspan="2">Horas<br>SA</th><th rowspan="2">Plan-<br>tões</th></tr><tr>${head2}</tr></thead><tbody>${body}<tr class="foot"><td class="nm"><b>Total de horas</b></td><td colspan="${days.length+1}"></td><td class="tot">${tot.toLocaleString('pt-BR')}h</td><td></td></tr></tbody></table></div>
@@ -722,7 +722,7 @@ function rFerias(){
   <div class="bar">${msel('fview','Período',[{v:'12m',l:'Próximos 12 meses'},{v:'ano',l:'Ano civil'}],{single:true})}${roll?'':`<div class="mnav"><button class="btn" data-act="fy" data-v="-1">‹</button><b style="min-width:60px">${y}</b><button class="btn" data-act="fy" data-v="1">›</button></div>`}
   ${msel('fAreas','Área',areasSorted().map(a=>({v:a.id,l:a.nome,s:String(activeColabs().filter(c=>c.areaId===a.id).length)})),{all:'Todas as áreas'})}
   ${state.supervisoes.length?msel('fSups','Supervisão',[{v:'lid',l:'Liderança',s:String(activeColabs().filter(c=>c.funcao!=='tecnico').length)},...state.supervisoes.map(x=>({v:x.id,l:x.nome,s:String(activeColabs().filter(c=>c.supervisaoId===x.id&&c.funcao==='tecnico').length)}))],{all:'Todas as supervisões'}):''}
-  <input id="fq" data-uiq="q" placeholder="Buscar colaborador…" value="${esc(ui.q||'')}" style="width:200px"><span class="sp"></span><button class="btn pri needs-edit" data-act="newFer">+ Lançar férias</button></div>
+  <input id="fq" data-uiq="q" placeholder="Buscar colaborador…" value="${esc(ui.q||'')}" style="width:200px"><span class="sp"></span><button class="btn gh" data-act="bkFer" title="Baixar backup das férias em Excel, com a formatação da ferramenta">⤓ Backup Excel</button><button class="btn pri needs-edit" data-act="newFer">+ Lançar férias</button></div>
   <div class="legend"><span><i style="width:14px;height:12px;background:var(--lilac);display:inline-block;border-radius:2px"></i>Férias</span><span><i style="width:14px;height:12px;background:var(--neg);display:inline-block;border-radius:2px"></i>Conflito</span><span><i style="width:14px;height:12px;background:#e8eab8;display:inline-block;border-radius:2px"></i>Feriado</span><span>Saldo disponível ao lado do nome</span></div>
   <div class="fpwrap" data-keep="fp">${gs.length?`<table class="fp"><thead><tr><th class="nm" rowspan="2">Colaborador</th>${h1}</tr><tr>${h2}</tr></thead><tbody>${body}</tbody></table>`:'<div class="empty">Nenhum colaborador para os filtros escolhidos.</div>'}</div>
   <div class="cols" style="margin-top:16px">
@@ -1561,3 +1561,126 @@ window.addEventListener('beforeunload',e=>{if(dirty||syncing){e.preventDefault()
   if(session&&recovery)return renderLogin('nova');
   if(session)await afterLogin(session);else renderLogin('entrar');
 })();
+
+/* ================= backup em Excel com a formatação da ferramenta (v23) ================= */
+const EXCELJS_URL='https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js';
+const XC={amarelo:'FFFFD919',grafite:'FF2E2D39',branco:'FFFFFFFF',borda:'FFD9D9E0',fds:'FFF1F1F4',fer:'FFF4F5D0',ferTxt:'FF6B6A20',cinza:'FF6B6A78',lilas:'FFC0A1FF',conf:'FFEF4444',hx:'FF22A7E0'};
+const XTAG={SA:['FFFFD919','FF2E2D39'],J3:['FF2E2D39','FFFFD919'],FO:['FF79D988','FF154F42'],FE:['FFC0A1FF','FF2E1D5C'],BH:['FF85A7FF','FF0B2466'],FA:['FFFFB987','FF5B2A08'],AT:['FFEF4444','FFFFFFFF'],TR:['FFD9CDFA','FF3F2B80'],X:['FFECECF1','FF2E2D39']};
+const xFill=c=>({type:'pattern',pattern:'solid',fgColor:{argb:c}});
+const xBorda={top:{style:'thin',color:{argb:XC.borda}},left:{style:'thin',color:{argb:XC.borda}},bottom:{style:'thin',color:{argb:XC.borda}},right:{style:'thin',color:{argb:XC.borda}}};
+const xGrad=()=>({type:'gradient',gradient:'angle',degree:0,stops:[{position:0,color:{argb:'FFFFD919'}},{position:0.3,color:{argb:'FFFFD919'}},{position:0.65,color:{argb:'FFFFF0A8'}},{position:1,color:{argb:'FFFFFFFF'}}]});
+function xCel(cell,o={}){if(o.v!==undefined)cell.value=o.v;cell.font={name:'Calibri',size:o.size||10,bold:!!o.b,color:{argb:o.color||XC.grafite},italic:!!o.i};if(o.bg)cell.fill=xFill(o.bg);cell.alignment={vertical:'middle',horizontal:o.h||'center',wrapText:!!o.wrap,indent:o.indent||0};if(o.borda!==false)cell.border=xBorda;}
+async function xLivro(){await loadScript(EXCELJS_URL);const wb=new ExcelJS.Workbook();wb.creator='Gestão Equipe · Planta Interna SP';wb.created=new Date();return wb;}
+async function xBaixar(wb,nome){const buf=await wb.xlsx.writeBuffer();baixar(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),nome);}
+
+/* ---------- escala: uma aba por mês, mesmo modelo da tela e reimportável ---------- */
+function xAbaEscala(wb,ym){const [y,m]=ym.split('-').map(Number),days=monthDays(ym),nd=days.length,C0=6,cTot=C0+nd;
+  const ws=wb.addWorksheet(`${MESES[m-1]} ${y}`,{views:[{state:'frozen',xSplit:5,ySplit:3,showGridLines:false}],pageSetup:{orientation:'landscape',fitToPage:true,fitToWidth:1,fitToHeight:0,paperSize:9}});
+  ws.columns=[{width:2},{width:34},{width:17},{width:11},{width:15},...days.map(()=>({width:4.6})),{width:6},{width:9},{width:6}];
+  // linha 1: título
+  ws.mergeCells(1,1,1,cTot+2);xCel(ws.getCell(1,1),{v:`Escala de plantão · ${MESES[m-1]} ${y} · Planta Interna SP`,b:true,size:14,h:'left',color:XC.grafite,borda:false});ws.getRow(1).height=26;
+  // linha 2: dia da semana · linha 3: cabeçalho
+  const r2=ws.getRow(2),r3=ws.getRow(3);r2.height=30;r3.height=20;
+  ws.mergeCells(2,2,2,5);xCel(ws.getCell(2,2),{v:MESES[m-1].toUpperCase(),b:true,size:12,bg:XC.grafite,color:XC.amarelo});
+  ['','Colaborador','Horário','Matrícula','Telefone'].forEach((t,i)=>{if(i)xCel(r3.getCell(i+1),{v:t,b:true,bg:XC.grafite,color:XC.branco,h:i===1?'left':'center',indent:i===1?1:0});});
+  days.forEach((d,i)=>{const hol=isHol(d),we=isWE(d);const bg=hol?XC.fer:we?'FFDCDCE3':XC.grafite,fc=hol?XC.ferTxt:we?XC.grafite:XC.branco;
+    xCel(r2.getCell(C0+i),{v:DSEMF[dow(d)],b:true,size:7,bg,color:fc,wrap:true});r2.getCell(C0+i).alignment={textRotation:90,vertical:'middle',horizontal:'center'};
+    xCel(r3.getCell(C0+i),{v:+d.slice(8),b:true,bg,color:fc});if(hol)r3.getCell(C0+i).note=holName(d);});
+  [['J3'],['Total horas'],['FDS']].forEach(([t],k)=>{xCel(r2.getCell(cTot+k),{v:'',bg:XC.grafite});xCel(r3.getCell(cTot+k),{v:t,b:true,size:k===1?9:10,bg:XC.grafite,color:XC.amarelo,wrap:true});});
+  let row=4,totH=0;
+  areasSorted().forEach(a=>{const cs=colabsOfArea(a.id,ym);if(!cs.length)return;
+    ws.mergeCells(row,2,row,cTot+2);const g=ws.getCell(row,2);xCel(g,{v:`${a.nome}${areaPattern(a)?'   ·   '+areaPattern(a):''}`,b:true,size:11,h:'left',indent:1});g.fill=xGrad();ws.getRow(row).height=20;row++;
+    cs.forEach(c=>{const R=ws.getRow(row);R.height=18;let h=0,j=0;const wk=new Set();
+      xCel(R.getCell(2),{v:c.nome,b:true,h:'left',indent:1,color:c.ativo===false?XC.cinza:XC.grafite});xCel(R.getCell(3),{v:`${c.entrada||'08:00'} as ${c.saida||'17:00'} hs`,size:9,color:XC.cinza});xCel(R.getCell(4),{v:c.matricula||'',size:9,color:XC.cinza});xCel(R.getCell(5),{v:c.telefone||'',size:9,color:XC.cinza});
+      days.forEach((d,i)=>{const cell=R.getCell(C0+i),v=getV(c.id,d),vac=onVac(c.id,d),hol=isHol(d),we=isWE(d);const base=hol?XC.fer:we?XC.fds:XC.branco;
+        if(isNum(v)){h+=v;if(!isWork(d))wk.add(satKey(d));}if(v==='J3'){j++;wk.add(satKey(d));}
+        if(vac&&v==null){xCel(cell,{v:'FÉRIAS',b:true,size:7,bg:XTAG.FE[0],color:XTAG.FE[1]});cell.alignment={vertical:'middle',horizontal:'center',shrinkToFit:true};}
+        else if(v==null)xCel(cell,{v:null,bg:base});
+        else{const k=isNum(v)?'SA':v==='FO'?'FO':XTAG[v]?v:'X';xCel(cell,{v:isNum(v)?v:String(v),b:true,bg:XTAG[k][0],color:XTAG[k][1]});}
+        const notas=[];if(isAc(c.id,d)){notas.push('⚡ Acionado neste dia (HE)');cell.font={...cell.font,color:{argb:'FFC00000'},underline:true};}
+        const hx=getH(c.id,d);if(hx){notas.push(`Horário especial ${hLabel(hx)}${hx.o?' · '+hx.o:''}`);cell.border={top:{style:'medium',color:{argb:XC.hx}},left:{style:'medium',color:{argb:XC.hx}},bottom:{style:'medium',color:{argb:XC.hx}},right:{style:'medium',color:{argb:XC.hx}}};}
+        if(notas.length)cell.note=notas.join('\n');});
+      totH+=h;xCel(R.getCell(cTot),{v:j||null,b:true,bg:'FFF7F7FA'});xCel(R.getCell(cTot+1),{v:h||null,b:true,bg:'FFF7F7FA',color:h?XC.grafite:XC.cinza});R.getCell(cTot+1).numFmt='0"h"';xCel(R.getCell(cTot+2),{v:wk.size||null,b:true,bg:'FFF7F7FA'});row++;});});
+  // total + meta
+  const RT=ws.getRow(row);RT.height=20;ws.mergeCells(row,2,row,cTot);xCel(RT.getCell(2),{v:`Total de sobreaviso do mês${metaOf(ym)?` · meta ${fmtN(metaOf(ym))} h`:''}`,b:true,h:'right',bg:XC.grafite,color:XC.branco,indent:1});xCel(RT.getCell(cTot+1),{v:totH,b:true,bg:XC.amarelo});RT.getCell(cTot+1).numFmt='0"h"';xCel(RT.getCell(cTot+2),{v:'',bg:XC.grafite});
+  row+=2;
+  // legenda
+  xCel(ws.getCell(row,2),{v:'Legenda',b:true,h:'left',borda:false});row++;
+  [['SA','12','Sobreaviso (horas)'],['J3','J3','Plantão J3 08h–17h'],['FO','FO','Folga'],['FE','FÉRIAS','Férias'],['BH','BH','Banco de horas'],['FA','FA','Folga abonada'],['AT','AT','Atestado / ausência'],['TR','TR','Treinamento']].forEach(([k,t,l])=>{xCel(ws.getCell(row,3),{v:t,b:true,bg:XTAG[k][0],color:XTAG[k][1],size:9});xCel(ws.getCell(row,4),{v:l,h:'left',size:9,borda:false});ws.mergeCells(row,4,row,5);row++;});
+  xCel(ws.getCell(row,3),{v:'dia',bg:XC.fer,color:XC.ferTxt,size:9});xCel(ws.getCell(row,4),{v:'Feriado (passe o mouse no dia para ver o nome)',h:'left',size:9,borda:false});ws.mergeCells(row,4,row,5);row++;
+  xCel(ws.getCell(row,3),{v:'dia',bg:XC.fds,size:9});xCel(ws.getCell(row,4),{v:'Fim de semana',h:'left',size:9,borda:false});ws.mergeCells(row,4,row,5);row++;
+  xCel(ws.getCell(row,3),{v:'12',b:true,bg:XTAG.SA[0],color:'FFC00000',size:9});ws.getCell(row,3).font.underline=true;xCel(ws.getCell(row,4),{v:'Acionado (comentário na célula)',h:'left',size:9,borda:false});ws.mergeCells(row,4,row,5);row++;
+  xCel(ws.getCell(row,3),{v:'J3',b:true,bg:XTAG.J3[0],color:XTAG.J3[1],size:9});ws.getCell(row,3).border={top:{style:'medium',color:{argb:XC.hx}},left:{style:'medium',color:{argb:XC.hx}},bottom:{style:'medium',color:{argb:XC.hx}},right:{style:'medium',color:{argb:XC.hx}}};xCel(ws.getCell(row,4),{v:'Horário especial no dia (comentário na célula)',h:'left',size:9,borda:false});ws.mergeCells(row,4,row,5);
+  return ws;}
+function mesesComEscala(){const s=new Set(Object.keys(state.escala||{}).filter(ym=>Object.values(state.escala[ym]||{}).some(o=>o&&Object.keys(o).length)));s.add(ui.ym||todayS().slice(0,7));return [...s].sort();}
+function anosComFerias(){const s=new Set();state.ferias.forEach(f=>vacDays(f).forEach(d=>s.add(+d.slice(0,4))));if(!s.size)s.add(+todayS().slice(0,4));return [...s].sort();}
+
+function abrirBackup(tipo){
+  const itens=tipo==='esc'?mesesComEscala():anosComFerias().map(String);const sel=new Set(tipo==='esc'?[ui.ym].filter(x=>itens.includes(x)):[String(ui.year||todayS().slice(0,4))].filter(x=>itens.includes(x)));
+  const anos=tipo==='esc'?[...new Set(itens.map(x=>x.slice(0,4)))]:[];
+  openModal({render(){return `${mHead(tipo==='esc'?'Backup da escala em Excel':'Backup das férias em Excel')}<div class="mb">
+    <p class="hint" style="margin-top:0">${tipo==='esc'?'Escolha os meses. Cada mês vira uma aba no mesmo modelo da tela (cores, feriados, fins de semana, totais e legenda). A planilha pode ser reimportada em “Atualizar com Excel”.':'Escolha os anos. Cada ano vira uma aba com o painel de férias dia a dia (cores da tela, feriados, conflitos) e mais uma aba com os lançamentos e outra com os conflitos.'}</p>
+    ${tipo==='esc'?anos.map(y=>{const ms=itens.filter(x=>x.startsWith(y));const all=ms.every(x=>sel.has(x));return `<div class="opt"><h4 style="display:flex;align-items:center;gap:10px">${y}<button class="btn sm ${all?'pri':''}" data-act="bkAno" data-v="${y}">${all?'✓ Ano inteiro':'Marcar o ano inteiro'}</button></h4><div class="bar" style="margin:0;flex-wrap:wrap">${ms.map(x=>`<button class="btn sm ${sel.has(x)?'pri':''}" data-act="bkIt" data-v="${x}">${sel.has(x)?'✓ ':''}${MESES[+x.slice(5)-1]}</button>`).join('')}</div></div>`;}).join('')
+      :`<div class="opt"><h4>Anos com férias cadastradas</h4><div class="bar" style="margin:0;flex-wrap:wrap">${itens.map(x=>`<button class="btn sm ${sel.has(x)?'pri':''}" data-act="bkIt" data-v="${x}">${sel.has(x)?'✓ ':''}${x}</button>`).join('')}</div></div>`}
+    <div class="bar" style="margin:10px 0 0"><button class="btn sm gh" data-act="bkTodos">Marcar todos</button><button class="btn sm gh" data-act="bkNenhum">Limpar</button><span class="sp"></span><span class="muted small">${sel.size} ${tipo==='esc'?(sel.size===1?'mês':'meses'):(sel.size===1?'ano':'anos')} selecionado(s)</span></div></div>
+    <div class="mf"><span class="sp"></span><button class="btn" data-act="close">Cancelar</button><button class="btn pri" data-act="bkGo" ${sel.size?'':'disabled'}>⤓ Baixar Excel</button></div>`;},
+   async act(a,el){if(a==='close')return closeModal();
+     if(a==='bkIt'){const v=el.dataset.v;sel.has(v)?sel.delete(v):sel.add(v);}
+     else if(a==='bkAno'){const ms=itens.filter(x=>x.startsWith(el.dataset.v));const all=ms.every(x=>sel.has(x));ms.forEach(x=>all?sel.delete(x):sel.add(x));}
+     else if(a==='bkTodos')itens.forEach(x=>sel.add(x));else if(a==='bkNenhum')sel.clear();
+     else if(a==='bkGo'){const lst=[...sel].sort();if(!lst.length)return;el.disabled=true;toast('Montando a planilha…');
+       try{const wb=await xLivro();if(tipo==='esc'){lst.forEach(ym=>xAbaEscala(wb,ym));const nome=lst.length===1?`backup-escala-${lst[0]}`:`backup-escala-${lst[0]}-a-${lst[lst.length-1]}`;await xBaixar(wb,nome+'.xlsx');toast(`Backup baixado · ${lst.length} ${lst.length===1?'mês':'meses'}`);}
+         else{lst.forEach(y=>xAbaFerias(wb,+y));xAbaLancFerias(wb,lst.map(Number));await xBaixar(wb,`backup-ferias-${lst.join('-')}.xlsx`);toast(`Backup baixado · ${lst.join(', ')}`);}
+         closeModal();}catch(e){console.error(e);toast('Não foi possível gerar o backup: '+(e.message||e));el.disabled=false;}return;}
+     drawModal();}});}
+ACT.bkEsc=()=>abrirBackup('esc');
+ACT.bkFer=()=>abrirBackup('fer');
+
+/* ---------- férias: painel anual dia a dia ---------- */
+function xAbaFerias(wb,y){const from=`${y}-01-01`,to=`${y}-12-31`,days=range(from,to),cd=conflictData(from,to),C0=4;
+  const ws=wb.addWorksheet(`Painel ${y}`,{views:[{state:'frozen',xSplit:3,ySplit:4,showGridLines:false}],pageSetup:{orientation:'landscape',fitToPage:true,fitToWidth:1,fitToHeight:0,paperSize:8}});
+  ws.columns=[{width:2},{width:34},{width:12},...days.map(()=>({width:1.9}))];
+  const last=C0+days.length-1;
+  ws.mergeCells(1,1,1,Math.min(last,60));xCel(ws.getCell(1,1),{v:`Painel de férias · ${y} · Planta Interna SP`,b:true,size:14,h:'left',borda:false});ws.getRow(1).height=26;
+  const r2=ws.getRow(2),r3=ws.getRow(3),r4=ws.getRow(4);r2.height=18;r3.height=14;r4.height=14;
+  ws.mergeCells(2,2,4,2);xCel(ws.getCell(2,2),{v:'Colaborador',b:true,bg:XC.grafite,color:XC.branco,h:'left',indent:1});ws.mergeCells(2,3,4,3);xCel(ws.getCell(2,3),{v:'Saldo atual',b:true,size:9,bg:XC.grafite,color:XC.branco,wrap:true});
+  let col=C0;for(let mi=0;mi<12;mi++){const ym=`${y}-${pad(mi+1)}`,segs=monthSegs(ym),n=daysInMonth(ym);
+    ws.mergeCells(2,col,2,col+n-1);xCel(ws.getCell(2,col),{v:MESES[mi],b:true,bg:XC.grafite,color:XC.amarelo});
+    let c2=col;segs.forEach((s,j)=>{if(s.length>1)ws.mergeCells(3,c2,3,c2+s.length-1);xCel(ws.getCell(3,c2),{v:s.length>=3?'S'+(j+1):'',b:true,size:7,bg:'FF44434F',color:XC.branco});for(let k=1;k<s.length;k++)ws.getCell(3,c2+k).border=xBorda;c2+=s.length;});
+    monthDays(ym).forEach((d,k)=>{const hol=isHol(d),we=isWE(d);xCel(r4.getCell(col+k),{v:+d.slice(8),size:6,bg:hol?XC.fer:we?'FFDCDCE3':XC.branco,color:hol?XC.ferTxt:XC.cinza});if(hol)r4.getCell(col+k).note=holName(d);});
+    // borda forte entre meses
+    for(let r=2;r<=4;r++){const cc=ws.getCell(r,col+n-1);cc.border={...xBorda,right:{style:'medium',color:{argb:XC.grafite}}};}
+    col+=n;}
+  let row=5;const vacSet={};state.ferias.forEach(f=>{const s=vacSet[f.colabId]=vacSet[f.colabId]||new Set();vacDays(f).forEach(d=>s.add(d));});
+  groups().forEach(g=>{ws.mergeCells(row,2,row,last);const gc=ws.getCell(row,2);xCel(gc,{v:`${g.nome}${g.max>1&&g.max<999?`   ·   máx. ${g.max} simultâneos`:''}`,b:true,size:11,h:'left',indent:1});gc.fill=xGrad();ws.getRow(row).height=18;row++;
+    g.members.forEach(c=>{const R=ws.getRow(row);R.height=15;const vs=vacSet[c.id]||new Set(),cs=cd.byColab[c.id]||new Set();const si=saldoInfo(c);
+      xCel(R.getCell(2),{v:c.nome+(c.funcao!=='tecnico'?` · ${FUNC[c.funcao]}`:''),b:true,h:'left',indent:1,size:9});
+      xCel(R.getCell(3),{v:si.s!=null?`${si.s} dias`:'',size:9,b:true,bg:si.venc?'FFFDE2E2':si.soon?'FFFFF1D6':si.s?'FFE3F6E7':XC.branco,color:si.venc?'FFB42318':si.soon?'FF8A5300':'FF1E6B3A'});
+      days.forEach((d,k)=>{const cell=R.getCell(C0+k);const v=vs.has(d),cf=cs.has(d),hol=isHol(d),we=isWE(d);
+        xCel(cell,{v:null,bg:cf?XC.conf:v?XC.lilas:hol?XC.fer:we?XC.fds:XC.branco});
+        if(d.slice(8)===pad(daysInMonth(d.slice(0,7))))cell.border={...xBorda,right:{style:'medium',color:{argb:XC.grafite}}};});
+      // comentário no 1º dia de cada gozo
+      state.ferias.filter(f=>f.colabId===c.id).forEach(f=>{const ds=vacDays(f).filter(d=>d.slice(0,4)===String(y));if(!ds.length)return;const k=days.indexOf(ds[0]);if(k>=0)R.getCell(C0+k).note=`Férias ${fmt(f.inicio)} a ${fmt(add(f.inicio,f.dias-1))} (${f.dias} dias)${f.abono?` · venda ${f.abono} dias`:''}${f.obs?' · '+f.obs:''}`;});
+      row++;});});
+  row++;[[XC.lilas,'Férias'],[XC.conf,'Conflito (mesmo grupo de férias ao mesmo tempo)'],[XC.fer,'Feriado'],[XC.fds,'Fim de semana']].forEach(([bg,l])=>{ws.mergeCells(row,C0,row,C0+2);xCel(ws.getCell(row,C0),{v:null,bg});xCel(ws.getCell(row,2),{v:l,h:'right',size:9,borda:false});row++;});
+  return ws;}
+function xAbaLancFerias(wb,anos){
+  const ws=wb.addWorksheet('Lançamentos',{views:[{state:'frozen',ySplit:2,showGridLines:false}]});
+  const H=['Colaborador','Matrícula','Área / função','Supervisão','Período aquisitivo','Início','Fim','Dias','Venda (dias)','Retorno','Observação','Conflito'];
+  ws.columns=[{width:34},{width:11},{width:30},{width:22},{width:18},{width:12},{width:12},{width:7},{width:11},{width:12},{width:36},{width:10}];
+  ws.mergeCells(1,1,1,H.length);xCel(ws.getCell(1,1),{v:`Lançamentos de férias · ${anos.join(', ')}`,b:true,size:14,h:'left',borda:false});ws.getRow(1).height=26;
+  H.forEach((t,i)=>xCel(ws.getCell(2,i+1),{v:t,b:true,bg:XC.grafite,color:XC.amarelo,wrap:true}));ws.getRow(2).height=28;
+  const lst=state.ferias.filter(f=>vacDays(f).some(d=>anos.includes(+d.slice(0,4)))).sort((a,b)=>cmp(a.inicio||'',b.inicio||''));
+  const cdAll=conflictData(`${Math.min(...anos)}-01-01`,`${Math.max(...anos)}-12-31`);
+  let row=3;lst.forEach((f,i)=>{const c=colab(f.colabId)||{nome:'?'};const fim=add(f.inicio,f.dias-1);const conf=vacDays(f).some(d=>(cdAll.byColab[f.colabId]||new Set()).has(d));const zebra=i%2?'FFF7F7FA':XC.branco;
+    const vals=[c.nome,c.matricula||'',c.funcao&&c.funcao!=='tecnico'?FUNC[c.funcao]:area(c.areaId)?.nome||'',sup(c.supervisaoId)?.nome||'',perOf(f)||'',fmt(f.inicio),fmt(fim),f.dias,f.abono||null,fmt(nextWork(fim)),f.obs||'',conf?'SIM':''];
+    vals.forEach((v,k)=>xCel(ws.getCell(row,k+1),{v,b:k===0,h:k===0||k===2||k===3||k===10?'left':'center',indent:k===0?1:0,bg:k===5||k===6?'FFF1EAFF':zebra,size:10,color:k===11&&conf?XC.branco:XC.grafite}));
+    if(conf)ws.getCell(row,12).fill=xFill(XC.conf);row++;});
+  if(!lst.length)xCel(ws.getCell(3,1),{v:'Nenhuma férias lançada nesses anos.',i:true,h:'left',borda:false});
+  ws.autoFilter={from:{row:2,column:1},to:{row:Math.max(2,row-1),column:H.length}};
+  // conflitos
+  const wc=wb.addWorksheet('Conflitos',{views:[{state:'frozen',ySplit:2,showGridLines:false}]});wc.columns=[{width:14},{width:14},{width:40},{width:60}];
+  wc.mergeCells(1,1,1,4);xCel(wc.getCell(1,1),{v:`Conflitos de férias · ${anos.join(', ')}`,b:true,size:14,h:'left',borda:false});wc.getRow(1).height=26;
+  ['De','Até','Grupo','Quem'].forEach((t,i)=>xCel(wc.getCell(2,i+1),{v:t,b:true,bg:XC.grafite,color:XC.amarelo}));
+  cdAll.list.forEach((x,i)=>{[fmt(x.de),fmt(x.ate),x.grupo,x.nomes].forEach((v,k)=>xCel(wc.getCell(3+i,k+1),{v,h:k>1?'left':'center',bg:k<2?'FFFDE2E2':i%2?'FFF7F7FA':XC.branco,color:k<2?'FFB42318':XC.grafite,b:k<2,wrap:k===3}));});
+  if(!cdAll.list.length)xCel(wc.getCell(3,1),{v:'Sem conflitos.',i:true,h:'left',borda:false});}
